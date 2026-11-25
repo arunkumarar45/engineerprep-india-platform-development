@@ -41,6 +41,17 @@ export type JobRow = {
   companyName: string | null;
   companyLogoText: string | null;
   companyLogoColor: string | null;
+  companyWebsite?: string | null;
+  // Aggregator fields
+  source?: string | null;
+  sourceUrl?: string | null;
+  experienceCategory?: string | null;
+  shortDescription?: string | null;
+  verificationStatus?: string | null;
+  isAggregated?: boolean | null;
+  jobCategory?: string | null;
+  tags?: unknown;
+  logoUrl?: string | null;
 };
 
 const TABS = [
@@ -52,6 +63,26 @@ const TABS = [
 
 const MODES = ["ALL", "ONSITE", "REMOTE", "HYBRID"];
 const BATCHES = ["", "2025", "2026", "2027"];
+
+const EXPERIENCE_OPTIONS = [
+  { value: "", label: "All Experience" },
+  { value: "FRESHER", label: "Fresher" },
+  { value: "0_1_YRS", label: "0–1 Years" },
+  { value: "0_2_YRS", label: "0–2 Years" },
+  { value: "1_3_YRS", label: "1–3 Years" },
+  { value: "ENTRY_LEVEL", label: "Entry Level" },
+  { value: "INTERNSHIP", label: "Internship" },
+  { value: "UNSPECIFIED", label: "Experience Not Specified" },
+];
+
+const SOURCE_LABELS: Record<string, string> = {
+  REMOTIVE:   "Remotive",
+  ARBEITNOW:  "Arbeitnow",
+  REMOTEOK:   "RemoteOK",
+  JOBICY:     "Jobicy",
+  GREENHOUSE: "Company ATS",
+  LEVER:      "Company ATS",
+};
 
 export function JobBoard({
   jobs,
@@ -76,13 +107,14 @@ export function JobBoard({
   const [batch, setBatch] = useState("");
   const [location, setLocation] = useState("");
   const [mode, setMode] = useState("ALL");
+  const [experience, setExperience] = useState("");
   const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
   const [saved, setSaved] = useState<string[]>(savedIds);
   const [applyFor, setApplyFor] = useState<JobRow | null>(null);
   const [showSubmitJob, setShowSubmitJob] = useState(false);
 
-  const pageSize = 6;
+  const pageSize = 12;
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -95,6 +127,7 @@ export function JobBoard({
         !(job.location ?? "").toLowerCase().includes(location.toLowerCase())
       )
         return false;
+      if (experience && job.experienceCategory !== experience) return false;
       if (branch) {
         const list = Array.isArray(job.branchEligibility)
           ? (job.branchEligibility as string[])
@@ -134,7 +167,7 @@ export function JobBoard({
       (a, b) =>
         new Date(b.postedAt).getTime() - new Date(a.postedAt).getTime(),
     );
-  }, [jobs, q, type, mode, batch, location, branch, sort]);
+  }, [jobs, q, type, mode, batch, location, branch, experience, sort]);
 
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const current = Math.min(page, pages);
@@ -168,6 +201,7 @@ export function JobBoard({
     setBatch("");
     setLocation("");
     setMode("ALL");
+    setExperience("");
     setSort("newest");
     setPage(1);
   }
@@ -277,6 +311,21 @@ export function JobBoard({
               />
             </div>
             <div>
+              <p className="epi-label">Experience</p>
+              <FilterDropdown
+                label="Experience"
+                value={experience}
+                onChange={(value) => {
+                  setExperience(value);
+                  setPage(1);
+                }}
+                options={EXPERIENCE_OPTIONS.map((o) => ({
+                  id: o.value,
+                  label: o.label,
+                }))}
+              />
+            </div>
+            <div>
               <p className="epi-label">Sort</p>
               <FilterDropdown
                 label="Sort"
@@ -328,12 +377,20 @@ export function JobBoard({
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {visible.map((job) => (
-              <OpportunityCard
-                key={job.id}
-                job={job}
-                saved={saved.includes(job.id)}
-                onToggleSave={() => toggleSave(job)}
-              />
+              <div key={job.id} className="relative">
+                <OpportunityCard
+                  job={job}
+                  saved={saved.includes(job.id)}
+                  onToggleSave={() => toggleSave(job)}
+                />
+                {job.isAggregated && job.source && job.source !== "MANUAL" && (
+                  <div className="absolute right-2 top-2">
+                    <Badge tone="neutral" className="text-[0.6rem]">
+                      via {SOURCE_LABELS[job.source] ?? job.source}
+                    </Badge>
+                  </div>
+                )}
+              </div>
             ))}
           </div>
           <div className="mt-5">

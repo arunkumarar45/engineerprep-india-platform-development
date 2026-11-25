@@ -1,0 +1,58 @@
+[
+  {
+    "_note": "Fresher-eligible job — should PASS filter",
+    "source": "TEST",
+    "source_job_id": "test-001",
+    "title": "Junior Software Engineer",
+    "company": "Acme Corp",
+    "location": "Bengaluru",
+    "description": "We are looking for a fresh graduate or junior software engineer with 0-1 years of experience in Java or Python. This is an entry-level position open to freshers.",
+    "application_url": "https://example.com/jobs/junior-swe",
+    "source_url": "https://example.com/jobs/junior-swe",
+    "job_type": "FULL_TIME",
+    "work_mode": "HYBRID",
+    "posted_at": null
+  },
+  {
+    "_note": "Senior role — should be REJECTED",
+    "source": "TEST",
+    "source_job_id": "test-002",
+    "title": "Senior Software Engineer",
+    "company": "BigCo",
+    "location": "Hyderabad",
+    "description": "We need a senior engineer with 7+ years of experience in distributed systems, microservices architecture, and team leadership. Must have prior lead experience.",
+    "application_url": "https://example.com/jobs/senior-swe",
+    "source_url": "https://example.com/jobs/senior-swe",
+    "job_type": "FULL_TIME",
+    "work_mode": "ONSITE",
+    "posted_at": null
+  },
+  {
+    "_note": "Internship — should PASS with category INTERNSHIP",
+    "source": "TEST",
+    "source_job_id": "test-003",
+    "title": "Software Development Intern",
+    "company": "Startup Ltd",
+    "location": "Remote",
+    "description": "6-month paid internship for final year engineering students. Work on real products. Stipend provided.",
+    "application_url": "https://example.com/jobs/sde-intern",
+    "source_url": "https://example.com/jobs/sde-intern",
+    "job_type": "INTERNSHIP",
+    "work_mode": "REMOTE",
+    "posted_at": null
+  },
+  {
+    "_note": "Missing required field (application_url) — should be REJECTED",
+    "source": "TEST",
+    "source_job_id": "test-004",
+    "title": "Data Analyst",
+    "company": "DataCo",
+    "location": "Pune",
+    "description": "Entry level data analyst role.",
+    "application_url": "",
+    "source_url": "",
+    "job_type": "FULL_TIME",
+    "work_mode": "ONSITE",
+    "posted_at": null
+  }
+]

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { Badge, Button, Card, ProgressBar, difficultyTone } from "@/components/ui";
 import { cn, daysUntil, formatDate, formatSalary, initials } from "@/lib/utils";
+import { CompanyLogo } from "@/components/jobs/CompanyLogo";
 
 /* ------------------------------ StatCard ----------------------------- */
 
@@ -445,8 +446,6 @@ export function RoadmapCard({
   );
 }
 
-/* ---------------------------- Opportunity ---------------------------- */
-
 export function OpportunityCard({
   job,
   saved,
@@ -458,6 +457,7 @@ export function OpportunityCard({
     companyName?: string | null;
     companyLogoText?: string | null;
     companyLogoColor?: string | null;
+    companyWebsite?: string | null;
     location: string;
     opportunityType: string;
     workMode: string;
@@ -468,6 +468,12 @@ export function OpportunityCard({
     duration?: string | null;
     applicationDeadline?: Date | string | null;
     requiredSkills?: unknown;
+    // Aggregator extras
+    isAggregated?: boolean | null;
+    source?: string | null;
+    sourceUrl?: string | null;
+    logoUrl?: string | null;
+    tags?: unknown;
   };
   saved: boolean;
   onToggleSave?: () => void;
@@ -475,16 +481,43 @@ export function OpportunityCard({
   const skills = Array.isArray(job.requiredSkills)
     ? (job.requiredSkills as string[])
     : [];
+  const tagList = Array.isArray(job.tags) ? (job.tags as string[]) : [];
   const left = daysUntil(job.applicationDeadline);
+
+  // Determine logo: real image > Google favicon > coloured initials
+  const faviconDomain = job.companyWebsite
+    ? (() => { try { return new URL(job.companyWebsite).hostname; } catch { return null; } })()
+    : null;
+  const faviconUrl = faviconDomain
+    ? `https://www.google.com/s2/favicons?sz=64&domain=${faviconDomain}`
+    : null;
+  const logoImg = job.logoUrl || faviconUrl;
+
+  // GD companies known for group discussion rounds
+  const GD_COMPANIES = ["tcs","wipro","infosys","cognizant","capgemini","hcl","tech mahindra","accenture","ibm","mindtree","hexaware","mphasis","ltimindtree","l&t","larsen","toubro","persistent","birlasoft"];
+  const hasGD = GD_COMPANIES.some(c => (job.companyName ?? "").toLowerCase().includes(c));
+
+  const SOURCE_LABELS: Record<string, string> = {
+    REMOTIVE: "Remotive",
+    ARBEITNOW: "Arbeitnow",
+    REMOTEOK: "RemoteOK",
+    JOBICY: "Jobicy",
+    GREENHOUSE: "Company ATS",
+    LEVER: "Company ATS",
+  };
+
   return (
     <Card hover className="flex h-full flex-col p-4">
       <div className="flex items-start gap-3">
-        <span
-          className="grid size-11 shrink-0 place-items-center rounded-xl text-sm font-extrabold text-white"
-          style={{ background: job.companyLogoColor ?? "#17212B" }}
-        >
-          {job.companyLogoText ?? initials(job.companyName ?? "C")}
-        </span>
+        {/* Company Logo */}
+        <CompanyLogo
+          logoUrl={logoImg}
+          companyName={job.companyName}
+          logoText={job.companyLogoText}
+          logoColor={job.companyLogoColor}
+          size="md"
+        />
+
         <div className="min-w-0 flex-1">
           <h3 className="line-clamp-1 text-sm font-bold text-ink-900">
             {job.title}
@@ -517,6 +550,14 @@ export function OpportunityCard({
         </Badge>
         <Badge tone="neutral">{job.workMode}</Badge>
         {job.graduationBatch && <Badge tone="neutral">{job.graduationBatch} Batch</Badge>}
+        {hasGD && (
+          <Badge tone="info" className="text-[0.6rem]">🗣 GD Round</Badge>
+        )}
+        {job.isAggregated && job.source && (
+          <Badge tone="neutral" className="text-[0.6rem]">
+            via {SOURCE_LABELS[job.source] ?? job.source}
+          </Badge>
+        )}
       </div>
 
       <dl className="mt-3 grid grid-cols-2 gap-y-1.5 text-[0.7rem]">
@@ -555,6 +596,7 @@ export function OpportunityCard({
         </div>
       </dl>
 
+      {/* Skills tags */}
       {skills.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1">
           {skills.slice(0, 4).map((skill) => (
@@ -563,6 +605,20 @@ export function OpportunityCard({
               className="rounded-md bg-navy-900/5 px-1.5 py-0.5 text-[0.65rem] font-semibold text-ink-700"
             >
               {skill}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Extra tags from aggregator */}
+      {tagList.length > 0 && skills.length === 0 && (
+        <div className="mt-3 flex flex-wrap gap-1">
+          {tagList.slice(0, 4).map((tag) => (
+            <span
+              key={tag}
+              className="rounded-md bg-navy-900/5 px-1.5 py-0.5 text-[0.65rem] font-semibold text-ink-700"
+            >
+              {tag}
             </span>
           ))}
         </div>

@@ -578,9 +578,16 @@ export type OpportunityFilters = {
 export async function getOpportunities(filters: OpportunityFilters = {}) {
   const conds = [];
 
-  // Only show OPEN jobs publicly; PENDING goes to admin review only
+  // Only show OPEN jobs publicly; PENDING goes to admin review only.
+  // Aggregated jobs are hidden until verificationStatus = 'VERIFIED'.
   if (!filters.includeAll) {
     conds.push(eq(opportunities.status, "OPEN"));
+    conds.push(
+      or(
+        eq(opportunities.isAggregated, false),
+        eq(opportunities.verificationStatus, "VERIFIED")
+      )
+    );
   }
 
   if (filters.type && filters.type !== "ALL") {
@@ -633,10 +640,22 @@ export async function getOpportunities(filters: OpportunityFilters = {}) {
       applicationUrl: opportunities.applicationUrl,
       status: opportunities.status,
       postedAt: opportunities.postedAt,
+      // Aggregator fields
+      source: opportunities.source,
+      sourceUrl: opportunities.sourceUrl,
+      experienceCategory: opportunities.experienceCategory,
+      shortDescription: opportunities.shortDescription,
+      verificationStatus: opportunities.verificationStatus,
+      isAggregated: opportunities.isAggregated,
+      jobCategory: opportunities.jobCategory,
+      tags: opportunities.tags,
+      logoUrl: opportunities.logoUrl,
+      // Company fields
       companyId: companies.id,
       companyName: companies.name,
       companyLogoText: companies.logoText,
       companyLogoColor: companies.logoColor,
+      companyWebsite: companies.website,
     })
     .from(opportunities)
     .leftJoin(companies, eq(opportunities.companyId, companies.id));
@@ -690,6 +709,15 @@ export async function getOpportunity(id: string) {
       applicationUrl: opportunities.applicationUrl,
       status: opportunities.status,
       postedAt: opportunities.postedAt,
+      // Aggregator fields
+      source: opportunities.source,
+      sourceUrl: opportunities.sourceUrl,
+      isAggregated: opportunities.isAggregated,
+      logoUrl: opportunities.logoUrl,
+      tags: opportunities.tags,
+      jobCategory: opportunities.jobCategory,
+      experienceCategory: opportunities.experienceCategory,
+      // Company fields
       companyId: companies.id,
       companyName: companies.name,
       companyLogoText: companies.logoText,

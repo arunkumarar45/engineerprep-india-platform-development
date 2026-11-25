@@ -8,14 +8,17 @@ import {
   Building2,
   CalendarClock,
   CheckCircle2,
+  ExternalLink,
   GraduationCap,
   MapPin,
   Share2,
+  Users,
   Wallet,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout";
 import { Badge, Button, Card } from "@/components/ui";
 import { JobApplyButton } from "./JobApplyButton";
+import { CompanyLogo } from "@/components/jobs/CompanyLogo";
 import { getOpportunity, getSavedOpportunityIds } from "@/lib/queries";
 import { getSessionUser } from "@/lib/auth";
 import { daysUntil, formatDate, formatSalary, jsonArray } from "@/lib/utils";
@@ -30,6 +33,39 @@ const TABS = [
   { id: "company", label: "About Company" },
 ];
 
+// Companies known for Group Discussion rounds
+const GD_COMPANIES = [
+  "tcs","wipro","infosys","cognizant","capgemini","hcl","tech mahindra",
+  "accenture","ibm","mindtree","hexaware","mphasis","ltimindtree",
+  "l&t","larsen","toubro","persistent","birlasoft","mphasis","niit",
+];
+
+function hasGDRound(companyName: string | null | undefined): boolean {
+  if (!companyName) return false;
+  const lower = companyName.toLowerCase();
+  return GD_COMPANIES.some((c) => lower.includes(c));
+}
+
+// Extract bullet-style responsibilities from a plain-text description
+function extractResponsibilities(description: string | null | undefined): string[] {
+  if (!description) return [];
+  const lines = description
+    .split(/[\n•\-\*]+/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 20 && l.length < 300);
+  return lines.slice(0, 6);
+}
+
+// Default hiring process for aggregated remote/fresher roles
+const DEFAULT_HIRING_PROCESS = [
+  "Online Application",
+  "Resume Screening",
+  "Online Assessment / Technical Test",
+  "Technical Interview (1–2 rounds)",
+  "HR Interview",
+  "Offer Letter",
+];
+
 interface PageProps {
   params: Promise<{ jobId: string }>;
 }
@@ -39,19 +75,17 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const job = await getOpportunity(jobId);
   if (!job) return {};
 
-  const title = `${job.title} at ${job.company}`;
+  const title = `${job.title} at ${job.companyName ?? "Company"}`;
   const description =
     job.description?.trim().slice(0, 160) ||
-    `Apply for ${job.title} hiring at ${job.company} (${job.location || "India"}). Check eligibility, salary, skills, and application details on EngineerPrep India.`;
+    `Apply for ${job.title} hiring at ${job.companyName ?? "Company"} (${job.location || "India"}). Check eligibility, salary, skills, and application details on EngineerPrep India.`;
 
   const canonicalUrl = absoluteUrl(`/jobs/${job.id}`);
 
   return {
     title: `${title} | Fresher Jobs & Internships`,
     description,
-    alternates: {
-      canonical: canonicalUrl,
-    },
+    alternates: { canonical: canonicalUrl },
     openGraph: {
       title: `${title} | EngineerPrep India`,
       description,
@@ -66,9 +100,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function JobDetailPage({
-  params,
-}: PageProps) {
+export default async function JobDetailPage({ params }: PageProps) {
   const { jobId } = await params;
   const job = await getOpportunity(jobId);
   if (!job) notFound();
@@ -83,6 +115,40 @@ export default async function JobDetailPage({
   const hiringProcess = jsonArray<string>(job.hiringProcess);
   const skills = jsonArray<string>(job.requiredSkills);
   const branches = jsonArray<string>(job.branchEligibility);
+  const tags = jsonArray<string>((job as any).tags);
+
+  // For aggregated jobs: derive responsibilities from description if none stored
+  const displayResponsibilities =
+    responsibilities.length > 0
+      ? responsibilities
+      : (job as any).isAggregated
+        ? extractResponsibilities(job.description)
+        : [];
+
+  // For aggregated jobs: use default hiring process if none stored
+  const displayHiringProcess =
+    hiringProcess.length > 0
+      ? hiringProcess
+      : (job as any).isAggregated
+        ? DEFAULT_HIRING_PROCESS
+        : [];
+
+  // Company logo: real image > Google favicon > coloured initials
+  const companyWebsite = (job as any).companyWebsite as string | null | undefined;
+  const logoUrl = (job as any).logoUrl as string | null | undefined;
+  const faviconDomain = companyWebsite
+    ? (() => { try { return new URL(companyWebsite).hostname; } catch { return null; } })()
+    : null;
+  const faviconUrl = faviconDomain
+    ? `https://www.google.com/s2/favicons?sz=64&domain=${faviconDomain}`
+    : null;
+  const logoImg = logoUrl || faviconUrl;
+
+  // Apply URL: for all jobs redirect directly to company/portal
+  const sourceUrl = (job as any).sourceUrl as string | null | undefined;
+  const applyUrl = sourceUrl || job.applicationUrl;
+  const isAggregated = Boolean((job as any).isAggregated);
+  const hasGD = hasGDRound(job.companyName);
 
   return (
     <>
@@ -90,13 +156,13 @@ export default async function JobDetailPage({
         items={[
           { name: "Home", url: "/" },
           { name: "Jobs & Internships", url: "/jobs" },
-          { name: `${job.title} at ${job.company}`, url: `/jobs/${job.id}` },
+          { name: `${job.title} at ${job.companyName ?? "Company"}`, url: `/jobs/${job.id}` },
         ]}
       />
       <JobPostingJsonLd
         title={job.title}
-        description={job.description || `${job.title} at ${job.company}`}
-        companyName={job.company}
+        description={job.description || `${job.title} at ${job.companyName ?? "Company"}`}
+        companyName={job.companyName ?? "Company"}
         location={job.location}
         datePosted={job.postedAt ? new Date(job.postedAt).toISOString() : new Date().toISOString()}
         validThrough={job.applicationDeadline ? new Date(job.applicationDeadline).toISOString() : undefined}
@@ -109,7 +175,7 @@ export default async function JobDetailPage({
           { label: job.title },
         ]}
         title={job.title}
-        subtitle={`${job.companyName} · ${job.location}`}
+        subtitle={`${job.companyName ?? "Company"} · ${job.location}`}
         actions={
           <JobApplyButton
             jobId={job.id}
@@ -118,6 +184,8 @@ export default async function JobDetailPage({
             isSaved={isSaved}
             isLoggedIn={Boolean(user)}
             applicationUrl={job.applicationUrl}
+            sourceUrl={sourceUrl}
+            isAggregated={isAggregated}
           />
         }
       />
@@ -127,19 +195,18 @@ export default async function JobDetailPage({
           {/* Header card */}
           <Card className="p-5">
             <div className="flex flex-wrap items-start gap-4">
-              <span
-                className="grid size-14 shrink-0 place-items-center rounded-2xl text-lg font-extrabold text-white"
-                style={{ background: job.companyLogoColor ?? "#17212B" }}
-              >
-                {job.companyLogoText ?? "CO"}
-              </span>
+              {/* Company logo */}
+              <CompanyLogo
+                logoUrl={logoImg}
+                companyName={job.companyName}
+                logoText={job.companyLogoText}
+                logoColor={job.companyLogoColor}
+                size="lg"
+              />
+
               <div className="min-w-0 flex-1">
-                <h2 className="text-lg font-extrabold text-ink-900">
-                  {job.title}
-                </h2>
-                <p className="text-sm font-semibold text-ink-500">
-                  {job.companyName}
-                </p>
+                <h2 className="text-lg font-extrabold text-ink-900">{job.title}</h2>
+                <p className="text-sm font-semibold text-ink-500">{job.companyName}</p>
                 <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                   <Badge tone="dark">
                     {job.opportunityType === "OFF_CAMPUS"
@@ -165,7 +232,32 @@ export default async function JobDetailPage({
                         : `${left} day${left === 1 ? "" : "s"} left`}
                     </Badge>
                   )}
+                  {/* GD (Group Discussion) badge */}
+                  {hasGD && (
+                    <Badge tone="info">
+                      <Users className="size-3" /> GD Round
+                    </Badge>
+                  )}
+              {isAggregated && (
+                <Badge tone="neutral" className="text-[0.65rem]">
+                  Aggregated listing
+                </Badge>
+              )}
                 </div>
+
+                {/* Extra tags from aggregator */}
+                {tags.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-md bg-navy-900/5 px-2 py-0.5 text-[0.65rem] font-semibold text-ink-700"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -179,6 +271,17 @@ export default async function JobDetailPage({
               >
                 <Briefcase className="size-3.5" /> Browse more
               </Link>
+              {/* Show apply link for ALL jobs — not just aggregated */}
+              {applyUrl && (
+                <a
+                  href={applyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-3 text-xs font-bold text-brand-700 hover:bg-brand-100"
+                >
+                  <ExternalLink className="size-3.5" /> Apply on company site
+                </a>
+              )}
             </div>
           </Card>
 
@@ -202,13 +305,11 @@ export default async function JobDetailPage({
             </p>
           </section>
 
-          {responsibilities.length > 0 && (
+          {displayResponsibilities.length > 0 && (
             <section id="responsibilities" className="epi-card p-5">
-              <h3 className="text-sm font-bold text-ink-900">
-                Key responsibilities
-              </h3>
+              <h3 className="text-sm font-bold text-ink-900">Key responsibilities</h3>
               <ul className="mt-2.5 space-y-2">
-                {responsibilities.map((item) => (
+                {displayResponsibilities.map((item) => (
                   <li
                     key={item}
                     className="flex items-start gap-2 text-sm text-ink-700"
@@ -238,11 +339,16 @@ export default async function JobDetailPage({
             </section>
           )}
 
-          {hiringProcess.length > 0 && (
+          {displayHiringProcess.length > 0 && (
             <section id="process" className="epi-card p-5">
               <h3 className="text-sm font-bold text-ink-900">Hiring process</h3>
+              {isAggregated && hiringProcess.length === 0 && (
+                <p className="mt-1 text-xs text-ink-500">
+                  Typical hiring stages for this type of role. Check the company&apos;s careers page for exact details.
+                </p>
+              )}
               <ol className="mt-2.5 space-y-2">
-                {hiringProcess.map((item, index) => (
+                {displayHiringProcess.map((item, index) => (
                   <li
                     key={item}
                     className="flex items-start gap-2.5 text-sm text-ink-700"
@@ -251,9 +357,20 @@ export default async function JobDetailPage({
                       {index + 1}
                     </span>
                     {item}
+                    {/* Flag GD step */}
+                    {hasGD && item.toLowerCase().includes("interview") && index === 2 && (
+                      <Badge tone="info" className="ml-auto shrink-0 text-[0.6rem]">
+                        <Users className="size-3" /> + GD
+                      </Badge>
+                    )}
                   </li>
                 ))}
               </ol>
+              {hasGD && (
+                <div className="mt-3 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-800">
+                  <strong>🗣 Group Discussion Round:</strong> {job.companyName} typically includes a Group Discussion (GD) round to evaluate communication, teamwork, and logical reasoning skills. Practice GD topics before applying.
+                </div>
+              )}
             </section>
           )}
 
@@ -276,6 +393,26 @@ export default async function JobDetailPage({
               </a>
             )}
           </section>
+
+          {/* Apply notice — shown for ALL jobs */}
+          {applyUrl && (
+            <div className="rounded-lg border border-brand-100 bg-brand-50 p-4 text-sm text-brand-800">
+              <p className="font-semibold">🔗 Apply Directly on the Company / Portal</p>
+              <p className="mt-1 text-xs text-brand-700">
+                Clicking <strong>Apply</strong> will open the official application page in a new tab.
+                Your application goes <strong>directly to the company</strong> — EngineerPrep India does
+                not collect, store, or forward any personal information you submit.
+              </p>
+              <a
+                href={applyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-4 py-2 text-xs font-bold text-white hover:bg-brand-600"
+              >
+                <ExternalLink className="size-3.5" /> Go to Application Page →
+              </a>
+            </div>
+          )}
         </div>
 
         {/* Sidebar */}
@@ -321,11 +458,26 @@ export default async function JobDetailPage({
             </dl>
           </Card>
 
+          {hasGD && (
+            <Card className="border-blue-100 bg-blue-50 p-4">
+              <h3 className="flex items-center gap-2 text-sm font-bold text-blue-900">
+                <Users className="size-4" /> GD Round
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-blue-800">
+                {job.companyName} includes a <strong>Group Discussion</strong> round. Prepare by practising current affairs, tech topics, and structured arguments.
+              </p>
+              <Link
+                href="/placements"
+                className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-bold text-white hover:bg-blue-700"
+              >
+                GD Preparation Tips →
+              </Link>
+            </Card>
+          )}
+
           {branches.length > 0 && (
             <Card className="p-5">
-              <h3 className="text-sm font-bold text-ink-900">
-                Eligible branches
-              </h3>
+              <h3 className="text-sm font-bold text-ink-900">Eligible branches</h3>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {branches.map((branch) => (
                   <span

@@ -908,6 +908,21 @@ export const opportunities = pgTable(
     postedAt: timestamp("posted_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    // ── Aggregator fields (added by migration 001) ───────────────────────
+    source: varchar("source", { length: 60 }).notNull().default("MANUAL"),
+    sourceJobId: varchar("source_job_id", { length: 300 }),
+    sourceUrl: text("source_url"),
+    experienceCategory: varchar("experience_category", { length: 60 }).default("UNSPECIFIED"),
+    experienceText: varchar("experience_text", { length: 300 }),
+    shortDescription: text("short_description"),
+    verificationStatus: varchar("verification_status", { length: 60 }).notNull().default("PENDING_VALIDATION"),
+    discoveredAt: timestamp("discovered_at", { withTimezone: true }),
+    lastVerifiedAt: timestamp("last_verified_at", { withTimezone: true }),
+    logoUrl: text("logo_url"),
+    isAggregated: boolean("is_aggregated").notNull().default(false),
+    jobCategory: varchar("job_category", { length: 80 }),
+    tags: jsonb("tags").default(sql`'[]'::jsonb`),
+    dedupHash: varchar("dedup_hash", { length: 64 }),
   },
   (t) => ({
     typeIdx: index("opportunities_type_idx").on(t.opportunityType),
@@ -916,6 +931,11 @@ export const opportunities = pgTable(
     postedIdx: index("opportunities_posted_idx").on(t.postedAt),
     deadlineIdx: index("opportunities_deadline_idx").on(t.applicationDeadline),
     workModeIdx: index("opportunities_work_mode_idx").on(t.workMode),
+    sourceIdx: index("opportunities_source_idx").on(t.source),
+    isAggregatedIdx: index("opportunities_is_aggregated_idx").on(t.isAggregated),
+    verificationStatusIdx: index("opportunities_verification_status_idx").on(t.verificationStatus),
+    dedupHashIdx: index("opportunities_dedup_hash_idx").on(t.dedupHash),
+    experienceCategoryIdx: index("opportunities_experience_category_idx").on(t.experienceCategory),
   }),
 );
 

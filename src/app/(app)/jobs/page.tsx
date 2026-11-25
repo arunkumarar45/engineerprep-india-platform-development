@@ -107,6 +107,26 @@ export default async function JobsPage({
         isAdmin={user?.role === "ADMIN"}
         initialType={initialType}
       />
+
+      {/* Aggregator disclaimer */}
+      <div className="mt-10 border-t border-line pt-6">
+        <p className="text-xs leading-relaxed text-ink-400">
+          <strong className="font-medium text-ink-500">Disclaimer:</strong>{" "}
+          EngineerPrep India is an independent job discovery and aggregation platform.
+          Job listings are collected from publicly accessible sources and third-party
+          providers. We do not represent or have affiliation with the listed companies
+          unless explicitly stated. We do not guarantee the accuracy, completeness,
+          availability, authenticity, eligibility requirements, salary information,
+          deadlines, or continued validity of any listing. Job details may change or
+          be removed by the original publisher without notice. Applicants must
+          independently verify all information through the original company or job
+          source before applying. EngineerPrep India and its owner are not responsible
+          for decisions made by applicants, third-party websites, recruitment processes,
+          fraudulent postings, losses, damages, or issues arising from applications or
+          employment opportunities. We do not collect application fees or guarantee
+          employment. Use the original application link at your own discretion.
+        </p>
+      </div>
     </>
   );
 }

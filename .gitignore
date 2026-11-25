@@ -41,3 +41,11 @@ next-env.d.ts
 # uploads
 uploads/
 
+
+# Jobs aggregator (local only - add to git only after approval)
+jobs-aggregator/logos/cache/
+jobs-aggregator/reports/
+jobs-aggregator/__pycache__/
+jobs-aggregator/**/__pycache__/
+jobs-aggregator/**/*.pyc
+jobs-aggregator/.pytest_cache/

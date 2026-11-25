@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Upload } from "lucide-react";
+import { CheckCircle2, ExternalLink, Upload } from "lucide-react";
 import {
   Button,
   Field,
@@ -26,10 +26,12 @@ export function ApplyDialog({
   job,
   onClose,
   onApplied,
+  companyApplyUrl,
 }: {
   job: JobRow;
   onClose: () => void;
   onApplied: () => void;
+  companyApplyUrl?: string | null;
 }) {
   const { push } = useToast();
   const [form, setForm] = useState({
@@ -115,7 +117,7 @@ export function ApplyDialog({
       title={done ? "Application submitted" : `Apply · ${job.title}`}
       description={
         done
-          ? "Demo mode confirmation"
+          ? "Intent saved — apply directly on the company's site to officially apply"
           : `${job.companyName} · ${job.location}`
       }
       size="lg"
@@ -126,15 +128,27 @@ export function ApplyDialog({
             <CheckCircle2 className="size-6" />
           </span>
           <h3 className="mt-3 text-base font-bold text-ink-900">
-            Your application has been recorded
+            Application intent saved!
           </h3>
           <p className="mx-auto mt-2 max-w-sm text-sm text-ink-500">
-            This is a demo environment. No application is sent to the employer —
-            the record is stored against your demo account and appears in{" "}
-            <span className="font-semibold text-ink-900">My Applications</span>.
+            Your interest is recorded in{" "}
+            <span className="font-semibold text-ink-900">My Applications</span>.{" "}
+            <strong className="text-ink-700">
+              To officially apply, go to the company&apos;s careers page using the link on this job page.
+            </strong>
           </p>
-          <div className="mt-5 flex justify-center gap-2">
-            <Button onClick={onClose}>Close</Button>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            {companyApplyUrl && (
+              <a
+                href={companyApplyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-9.5 items-center gap-1.5 rounded-lg bg-brand-500 px-4 text-sm font-bold text-white hover:bg-brand-600"
+              >
+                <ExternalLink className="size-4" /> Apply on Company Site
+              </a>
+            )}
+            <Button onClick={onClose} variant={companyApplyUrl ? "outline" : undefined}>Close</Button>
             <a
               href="/jobs/applications"
               className="inline-flex h-9.5 items-center rounded-lg border border-line px-4 text-sm font-bold text-ink-900 hover:border-brand-300 hover:text-brand-600"
@@ -244,7 +258,7 @@ export function ApplyDialog({
           </Field>
           <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
             <p className="text-[0.7rem] text-ink-500">
-              Demo mode — no data leaves this sandbox.
+              ⚠️ This saves your intent to EngineerPrep only. To officially apply, use the company&apos;s direct link.
             </p>
             <div className="flex gap-2">
               <Button variant="outline" type="button" onClick={onClose}>
