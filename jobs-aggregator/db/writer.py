@@ -4,22 +4,59 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from datetime import datetime, timedelta, timezone
+import psycopg2
 from logger import get_logger
 from db.connection import get_connection
 
 log = get_logger("db.writer")
 
+_SCHEMA_SQL = """
+ALTER TABLE opportunities
+  ADD COLUMN IF NOT EXISTS source VARCHAR(60) NOT NULL DEFAULT 'MANUAL',
+  ADD COLUMN IF NOT EXISTS source_job_id VARCHAR(300),
+  ADD COLUMN IF NOT EXISTS source_url TEXT,
+  ADD COLUMN IF NOT EXISTS experience_category VARCHAR(60) DEFAULT 'UNSPECIFIED',
+  ADD COLUMN IF NOT EXISTS experience_text VARCHAR(300),
+  ADD COLUMN IF NOT EXISTS short_description TEXT,
+  ADD COLUMN IF NOT EXISTS verification_status VARCHAR(60) NOT NULL DEFAULT 'PENDING_VALIDATION',
+  ADD COLUMN IF NOT EXISTS discovered_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS last_verified_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS logo_url TEXT,
+  ADD COLUMN IF NOT EXISTS is_aggregated BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS job_category VARCHAR(80),
+  ADD COLUMN IF NOT EXISTS tags JSONB DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS dedup_hash VARCHAR(64);
 
-def _get_or_create_company(cur, company_name: str | None, website: str | None = None, logo_url: str | None = None) -> str | None:
+CREATE INDEX IF NOT EXISTS opportunities_source_idx ON opportunities(source);
+CREATE INDEX IF NOT EXISTS opportunities_is_aggregated_idx ON opportunities(is_aggregated);
+CREATE INDEX IF NOT EXISTS opportunities_verification_status_idx ON opportunities(verification_status);
+CREATE INDEX IF NOT EXISTS opportunities_dedup_hash_idx ON opportunities(dedup_hash);
+CREATE INDEX IF NOT EXISTS opportunities_experience_category_idx ON opportunities(experience_category);
+"""
+
+
+def _get_or_create_company(
+    cur,
+    company_name: str | None,
+    website: str | None = None,
+    logo_url: str | None = None,
+    company_cache: dict[str, str] | None = None,
+) -> str | None:
     """Ensure company exists in companies table, return its UUID string."""
-    name = (company_name or "").strip()
-    if not name:
-        name = "Tech Partner"
+    name = (company_name or "").strip() or "Tech Partner"
+    cache_key = name.lower()
+
+    if company_cache is not None and cache_key in company_cache:
+        return company_cache[cache_key]
 
     cur.execute("SELECT id FROM companies WHERE LOWER(name) = LOWER(%s) LIMIT 1", (name,))
     row = cur.fetchone()
     if row:
-        return str(row[0])
+        cid = str(row[0])
+        if company_cache is not None:
+            company_cache[cache_key] = cid
+        return cid
 
     # Generate initials for logoText (e.g. Amazon -> AM, Google Cloud -> GC)
     clean_name = re.sub(r'[^a-zA-Z0-9\s]', '', name).strip()
@@ -31,7 +68,6 @@ def _get_or_create_company(cur, company_name: str | None, website: str | None = 
     else:
         logo_text = (clean_name or "CO")[:2].upper()
 
-    # Dynamic modern brand color palette based on name hash
     colors = [
         "#FF5A00", "#1D4ED8", "#0F766E", "#6D28D9", "#B45309",
         "#0369A1", "#059669", "#DC2626", "#4F46E5", "#17212B"
@@ -52,12 +88,130 @@ def _get_or_create_company(cur, company_name: str | None, website: str | None = 
         RETURNING id
     """, (name, logo_text[:8], color, site, about))
     row = cur.fetchone()
-    return str(row[0]) if row else None
+    if row:
+        cid = str(row[0])
+        if company_cache is not None:
+            company_cache[cache_key] = cid
+        return cid
+    return None
 
 
-def load_existing_hashes() -> set:
+class JobWriterSession:
+    """Persistent DB connection & in-memory company cache for one pipeline run."""
+
+    def __init__(self) -> None:
+        self.conn = None
+        self.company_cache: dict[str, str] = {}
+
+    def __enter__(self) -> "JobWriterSession":
+        self.conn = get_connection()
+        self._warm_company_cache()
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        if self.conn is not None:
+            try:
+                self.conn.close()
+            except Exception:
+                pass
+            self.conn = None
+
+    def _ensure_conn(self):
+        if self.conn is None or self.conn.closed:
+            self.conn = get_connection()
+        return self.conn
+
+    def _warm_company_cache(self) -> None:
+        try:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT id, name FROM companies")
+                for cid, name in cur.fetchall():
+                    if name:
+                        self.company_cache[name.strip().lower()] = str(cid)
+            log.info(f"Preloaded {len(self.company_cache)} companies into cache")
+        except Exception as e:
+            log.warning(f"Could not preload company cache: {e}")
+
+    def upsert_job(self, job: dict, auto_open: bool = True) -> bool:
+        try:
+            return upsert_job(
+                job,
+                auto_open=auto_open,
+                conn=self._ensure_conn(),
+                company_cache=self.company_cache,
+            )
+        except (psycopg2.OperationalError, psycopg2.InterfaceError) as e:
+            log.warning(f"DB connection dropped ({e}); reconnecting once...")
+            self.conn = get_connection()
+            return upsert_job(
+                job,
+                auto_open=auto_open,
+                conn=self.conn,
+                company_cache=self.company_cache,
+            )
+
+
+def ensure_schema(conn=None) -> None:
+    """Idempotently verify required aggregator columns, indexes, and automation rule exist."""
+    own_conn = conn is None
+    conn = conn or get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(_SCHEMA_SQL)
+            cur.execute("""
+                INSERT INTO automation_rules (
+                    key, name, description, category, cron_expression, queue_name, status
+                ) VALUES (
+                    'daily-jobs-aggregator',
+                    'Daily Jobs & Internships Aggregator',
+                    'Automatically discovers, filters, deduplicates, and publishes fresher jobs & internships daily from 8 public sources via GitHub Actions.',
+                    'Jobs',
+                    '30 20 * * *',
+                    'job-alert-queue',
+                    'ACTIVE'
+                )
+                ON CONFLICT (key) DO NOTHING
+            """)
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        if own_conn:
+            conn.close()
+
+
+def sanitize_source_urls(conn=None) -> int:
+    """Self-heal any rows whose source_url is plain text instead of an HTTP URL."""
+    own_conn = conn is None
+    conn = conn or get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""
+                UPDATE opportunities
+                SET source_url = application_url
+                WHERE source_url IS NOT NULL
+                  AND source_url NOT LIKE 'http%'
+                  AND application_url LIKE 'http%'
+            """)
+            count = cur.rowcount
+        conn.commit()
+        if count:
+            log.info(f"Sanitized {count} non-URL source_url rows")
+        return count
+    except Exception as e:
+        conn.rollback()
+        log.warning(f"source_url sanitization skipped: {e}")
+        return 0
+    finally:
+        if own_conn:
+            conn.close()
+
+
+def load_existing_hashes(conn=None) -> set:
     """Load all dedup_hash values for aggregated jobs."""
-    conn = get_connection()
+    own_conn = conn is None
+    conn = conn or get_connection()
     try:
         with conn.cursor() as cur:
             cur.execute(
@@ -66,27 +220,33 @@ def load_existing_hashes() -> set:
             )
             return {row[0] for row in cur.fetchall()}
     finally:
-        conn.close()
+        if own_conn:
+            conn.close()
 
 
-def upsert_job(job: dict, auto_open: bool = True) -> bool:
+def upsert_job(
+    job: dict,
+    auto_open: bool = True,
+    conn=None,
+    company_cache: dict[str, str] | None = None,
+) -> bool:
     """
     Insert a new aggregated job.
     Links company to `companies` table and attaches `company_id`.
-    By default, sets status='OPEN' and verification_status='VERIFIED' for local visibility.
+    By default, sets status='OPEN' and verification_status='VERIFIED' for public visibility.
     """
-    conn = get_connection()
+    own_conn = conn is None
+    conn = conn or get_connection()
     try:
         with conn.cursor() as cur:
-            # Resolve or create company
             company_id = _get_or_create_company(
                 cur,
                 job.get("company"),
                 job.get("company_website"),
-                job.get("logo_url")
+                job.get("logo_url"),
+                company_cache=company_cache,
             )
 
-            # Resolve logo URL (custom, or Google S2 favicon service)
             logo_url = job.get("logo_url")
             if not logo_url and job.get("company"):
                 clean_slug = re.sub(r'[^a-z0-9]', '', job["company"].lower())
@@ -147,17 +307,27 @@ def upsert_job(job: dict, auto_open: bool = True) -> bool:
             inserted = cur.rowcount > 0
             conn.commit()
             return inserted
+    except (psycopg2.OperationalError, psycopg2.InterfaceError):
+        if not own_conn:
+            raise
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        return False
     except Exception as e:
         conn.rollback()
         log.error(f"DB insert error for '{job.get('title')}': {e}")
         return False
     finally:
-        conn.close()
+        if own_conn:
+            conn.close()
 
 
-def expire_old_jobs(max_age_days: int = 60) -> int:
-    """Mark old PENDING aggregated jobs as CLOSED."""
-    conn = get_connection()
+def expire_old_jobs(max_age_days: int = 60, conn=None) -> int:
+    """Mark old or past-deadline aggregated jobs as CLOSED so /jobs stays fresh."""
+    own_conn = conn is None
+    conn = conn or get_connection()
     try:
         with conn.cursor() as cur:
             cur.execute("""
@@ -165,41 +335,49 @@ def expire_old_jobs(max_age_days: int = 60) -> int:
                 SET status = 'CLOSED',
                     verification_status = 'EXPIRED'
                 WHERE is_aggregated = true
-                  AND status = 'PENDING'
-                  AND posted_at < NOW() - INTERVAL '1 day' * %s
+                  AND status IN ('OPEN', 'PENDING')
+                  AND (
+                    posted_at < NOW() - INTERVAL '1 day' * %s
+                    OR (application_deadline IS NOT NULL AND application_deadline < NOW())
+                  )
             """, (max_age_days,))
             count = cur.rowcount
-            conn.commit()
-            if count:
-                log.info(f"Expired {count} old aggregated jobs")
-            return count
+        conn.commit()
+        if count:
+            log.info(f"Expired {count} old/past-deadline aggregated jobs")
+        return count
     except Exception as e:
         conn.rollback()
         log.error(f"Expiry error: {e}")
         return 0
     finally:
-        conn.close()
+        if own_conn:
+            conn.close()
 
 
-def get_aggregated_counts() -> dict:
+def get_aggregated_counts(conn=None) -> dict:
     """Return summary counts of aggregated jobs in DB."""
-    conn = get_connection()
+    own_conn = conn is None
+    conn = conn or get_connection()
     try:
         with conn.cursor() as cur:
             cur.execute("""
                 SELECT
-                    COUNT(*)                                          AS total,
-                    COUNT(*) FILTER (WHERE status='PENDING')         AS pending,
-                    COUNT(*) FILTER (WHERE status='OPEN')            AS open,
-                    COUNT(*) FILTER (WHERE verification_status='VERIFIED')  AS verified,
-                    COUNT(*) FILTER (WHERE verification_status='REJECTED')  AS rejected,
-                    COUNT(*) FILTER (WHERE opportunity_type='INTERNSHIP')   AS internships,
-                    COUNT(*) FILTER (WHERE source='REMOTIVE')               AS remotive,
-                    COUNT(*) FILTER (WHERE source='ARBEITNOW')              AS arbeitnow,
-                    COUNT(*) FILTER (WHERE source='REMOTEOK')               AS remoteok,
-                    COUNT(*) FILTER (WHERE source='JOBICY')                 AS jobicy,
-                    COUNT(*) FILTER (WHERE source='GREENHOUSE')             AS greenhouse,
-                    COUNT(*) FILTER (WHERE source='LEVER')                  AS lever
+                    COUNT(*)                                               AS total,
+                    COUNT(*) FILTER (WHERE status='PENDING')               AS pending,
+                    COUNT(*) FILTER (WHERE status='OPEN')                  AS open,
+                    COUNT(*) FILTER (WHERE status='CLOSED')                AS closed,
+                    COUNT(*) FILTER (WHERE verification_status='VERIFIED') AS verified,
+                    COUNT(*) FILTER (WHERE verification_status='REJECTED') AS rejected,
+                    COUNT(*) FILTER (WHERE opportunity_type='INTERNSHIP')  AS internships,
+                    COUNT(*) FILTER (WHERE source='INTERNSHALA' AND status='OPEN') AS internshala,
+                    COUNT(*) FILTER (WHERE source='LINKEDIN' AND status='OPEN')    AS linkedin,
+                    COUNT(*) FILTER (WHERE source='REMOTIVE' AND status='OPEN')    AS remotive,
+                    COUNT(*) FILTER (WHERE source='ARBEITNOW' AND status='OPEN')   AS arbeitnow,
+                    COUNT(*) FILTER (WHERE source='REMOTEOK' AND status='OPEN')    AS remoteok,
+                    COUNT(*) FILTER (WHERE source='JOBICY' AND status='OPEN')      AS jobicy,
+                    COUNT(*) FILTER (WHERE source='GREENHOUSE' AND status='OPEN')  AS greenhouse,
+                    COUNT(*) FILTER (WHERE source='LEVER' AND status='OPEN')       AS lever
                 FROM opportunities
                 WHERE is_aggregated = true
             """)
@@ -207,4 +385,66 @@ def get_aggregated_counts() -> dict:
             cols = [d[0] for d in cur.description]
             return dict(zip(cols, row)) if row else {}
     finally:
-        conn.close()
+        if own_conn:
+            conn.close()
+
+
+def record_automation_execution(
+    totals: dict,
+    duration_seconds: float,
+    trigger_source: str = "SCHEDULE",
+    status: str = "SUCCESS",
+    message: str | None = None,
+    started_at: datetime | None = None,
+    conn=None,
+) -> None:
+    """Record run telemetry into automation_rules and automation_executions for /admin/automations."""
+    own_conn = conn is None
+    conn = conn or get_connection()
+    finished = datetime.now(timezone.utc)
+    started = started_at or finished
+    # Next scheduled UTC run: 20:30 UTC (2:00 AM IST next day)
+    next_run = finished.replace(hour=20, minute=30, second=0, microsecond=0)
+    if next_run <= finished:
+        next_run += timedelta(days=1)
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id FROM automation_rules WHERE key = 'daily-jobs-aggregator' LIMIT 1")
+            row = cur.fetchone()
+            rule_id = row[0] if row else None
+            if rule_id:
+                cur.execute(
+                    """
+                    UPDATE automation_rules
+                    SET last_executed_at = %s,
+                        next_execution_at = %s,
+                        updated_at = NOW()
+                    WHERE id = %s
+                    """,
+                    (finished, next_run, rule_id),
+                )
+                cur.execute(
+                    """
+                    INSERT INTO automation_executions (
+                        rule_id, status, trigger_source, attempts,
+                        message, result, started_at, finished_at
+                    ) VALUES (%s, %s, %s, 1, %s, %s::jsonb, %s, %s)
+                    """,
+                    (
+                        rule_id,
+                        status,
+                        trigger_source[:40],
+                        message or f"Inserted {totals.get('inserted', 0)} new jobs, expired {totals.get('expired', 0)}.",
+                        json.dumps({**totals, "duration_seconds": duration_seconds}),
+                        started,
+                        finished,
+                    ),
+                )
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        log.warning(f"Could not record automation execution: {e}")
+    finally:
+        if own_conn:
+            conn.close()

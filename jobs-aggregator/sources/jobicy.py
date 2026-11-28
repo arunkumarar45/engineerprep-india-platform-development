@@ -12,7 +12,7 @@ from sources import BaseSource, RawJob
 from config import REQUEST_TIMEOUT, USER_AGENT
 
 
-INDUSTRIES = ["engineering", "information-technology", "data-science"]
+INDUSTRIES = ["engineering", "dev", "data-science"]
 
 
 class JobicySource(BaseSource):

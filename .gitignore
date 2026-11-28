@@ -6,6 +6,8 @@
 # testing
 /coverage
 test-results
+e2e/playwright-report/
+playwright-report/
 
 # next.js
 /.next/
@@ -42,7 +44,7 @@ next-env.d.ts
 uploads/
 
 
-# Jobs aggregator (local only - add to git only after approval)
+# Jobs aggregator runtime caches & reports
 jobs-aggregator/logos/cache/
 jobs-aggregator/reports/
 jobs-aggregator/__pycache__/

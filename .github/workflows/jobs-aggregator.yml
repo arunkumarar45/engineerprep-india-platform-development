@@ -6,6 +6,13 @@ on:
   schedule:
     - cron: "30 20 * * *"
 
+  # Automatically run whenever the aggregator or its workflow changes on main
+  push:
+    branches: [main]
+    paths:
+      - "jobs-aggregator/**"
+      - ".github/workflows/jobs-aggregator.yml"
+
   # Allow manual trigger from GitHub Actions UI
   workflow_dispatch:
     inputs:
@@ -25,17 +32,16 @@ on:
 # ── Concurrency ──────────────────────────────────────────────────────────────
 concurrency:
   group: jobs-aggregator
-  cancel-in-progress: false   # never cancel a running aggregation
+  cancel-in-progress: true    # newer manual dispatch can supersede a stale run
 
 # ── Jobs ─────────────────────────────────────────────────────────────────────
 jobs:
   aggregate:
     name: Fetch & Upsert Fresh Jobs
     runs-on: ubuntu-latest
-    timeout-minutes: 30        # safety net
+    timeout-minutes: 15
 
     env:
-      # Points to Neon production DB — set this secret in GitHub repo settings
       DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
       PYTHONUNBUFFERED: "1"
 
@@ -58,33 +64,39 @@ jobs:
           pip install --upgrade pip
           pip install -r jobs-aggregator/requirements.txt
 
-      # 4. Verify DB connection before running
+      # 4. Run aggregator unit tests (sanity check before touching Neon)
+      - name: Run aggregator unit tests
+        run: python -m pytest tests/ -v
+        working-directory: jobs-aggregator
+
+      # 5. Verify DB connection before running
       - name: Verify Neon DB connectivity
         run: |
           python - <<'EOF'
-          import psycopg2, os, sys
+          import os, sys
+          sys.path.insert(0, ".")
+          from db.connection import get_connection
           url = os.environ.get("DATABASE_URL", "")
           if not url:
               print("ERROR: NEON_DATABASE_URL secret is not set!")
               sys.exit(1)
           try:
-              conn = psycopg2.connect(url, connect_timeout=15)
+              conn = get_connection(connect_timeout=15)
               cur = conn.cursor()
-              cur.execute("SELECT COUNT(*) FROM opportunities")
+              cur.execute("SELECT COUNT(*) FROM opportunities WHERE status = 'OPEN'")
               count = cur.fetchone()[0]
               conn.close()
-              print(f"✅ Neon DB OK — {count} existing opportunities")
+              print(f"Neon DB OK — {count} existing OPEN opportunities")
           except Exception as e:
-              print(f"❌ DB connection failed: {e}")
+              print(f"DB connection failed: {e}")
               sys.exit(1)
           EOF
         working-directory: jobs-aggregator
 
-      # 5. Run the aggregator pipeline
+      # 6. Run the aggregator pipeline
       - name: Run jobs aggregator pipeline
         id: aggregator
         run: |
-          # Determine flags
           DRY_FLAG=""
           if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
             DRY_FLAG="--dry-run"
@@ -95,14 +107,16 @@ jobs:
             SOURCE_FLAG="--source=${{ github.event.inputs.source }}"
           fi
 
-          echo "Running: python scheduler.py $DRY_FLAG $SOURCE_FLAG"
-          python scheduler.py $DRY_FLAG $SOURCE_FLAG
+          TRIGGER="SCHEDULE"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TRIGGER="MANUAL"
+          fi
 
-          # Capture exit code — non-zero means pipeline failed
-          echo "exit_code=$?" >> $GITHUB_OUTPUT
+          echo "Running: python scheduler.py $DRY_FLAG $SOURCE_FLAG --trigger=$TRIGGER"
+          python scheduler.py $DRY_FLAG $SOURCE_FLAG --trigger="$TRIGGER"
         working-directory: jobs-aggregator
 
-      # 6. Upload the run report as an artifact
+      # 7. Upload the run report as an artifact
       - name: Upload aggregator run report
         uses: actions/upload-artifact@v4
         if: always()
@@ -111,52 +125,55 @@ jobs:
           path: jobs-aggregator/reports/
           retention-days: 30
 
-      # 7. Revalidate Vercel cache so /jobs page shows fresh data immediately
-      - name: Revalidate Vercel /jobs cache
-        if: ${{ github.event.inputs.dry_run != 'true' }}
+      # 8. Revalidate Vercel caches so /jobs, /, and sitemap show fresh data immediately
+      - name: Revalidate Vercel caches
+        if: ${{ success() && github.event.inputs.dry_run != 'true' }}
         run: |
-          # Revalidate the jobs listing page
-          RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" \
-            -X POST "${{ secrets.VERCEL_APP_URL }}/api/revalidate" \
-            -H "Authorization: Bearer ${{ secrets.REVALIDATE_SECRET }}" \
-            -H "Content-Type: application/json" \
-            -d '{"path": "/jobs"}')
-          echo "Revalidate /jobs → HTTP $RESPONSE"
-
-          # Revalidate sitemap
-          RESPONSE2=$(curl -s -o /dev/null -w "%{http_code}" \
-            -X POST "${{ secrets.VERCEL_APP_URL }}/api/revalidate" \
-            -H "Authorization: Bearer ${{ secrets.REVALIDATE_SECRET }}" \
-            -H "Content-Type: application/json" \
-            -d '{"path": "/sitemap.xml"}')
-          echo "Revalidate /sitemap.xml → HTTP $RESPONSE2"
+          BASE_URL="${VERCEL_APP_URL%/}"
+          for TARGET_PATH in "/jobs" "/" "/sitemap.xml"; do
+            STATUS=$(curl -s -o /tmp/reval.out -w "%{http_code}" \
+              --retry 2 --retry-delay 3 \
+              -X POST "${BASE_URL}/api/revalidate" \
+              -H "Authorization: Bearer ${REVALIDATE_SECRET}" \
+              -H "Content-Type: application/json" \
+              -d "{\"path\": \"${TARGET_PATH}\"}")
+            echo "Revalidate ${TARGET_PATH} -> HTTP ${STATUS}: $(cat /tmp/reval.out)"
+            if [ "$STATUS" -ge 400 ] || [ "$STATUS" -eq 0 ]; then
+              echo "::error::Failed to revalidate ${TARGET_PATH} (HTTP ${STATUS})"
+              exit 1
+            fi
+          done
         env:
+          VERCEL_APP_URL: ${{ secrets.VERCEL_APP_URL }}
           REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
 
-      # 8. Post summary to GitHub Actions summary page
+      # 9. Post summary to GitHub Actions summary page
       - name: Write job summary
         if: always()
         run: |
-          # Find the latest report JSON
           REPORT=$(ls -t jobs-aggregator/reports/run_*.json 2>/dev/null | head -1)
           if [ -n "$REPORT" ]; then
             echo "## Jobs Aggregator Run — $(date -u '+%Y-%m-%d %H:%M UTC')" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo '```json' >> $GITHUB_STEP_SUMMARY
-            # Print totals section only (keep it short)
-            python -c "
-          import json, sys
-          with open('$REPORT') as f:
+            python - <<PY
+          import json
+          with open("$REPORT") as f:
               r = json.load(f)
           out = {
-              'run_at': r.get('run_at'),
-              'duration_seconds': r.get('duration_seconds'),
-              'dry_run': r.get('dry_run'),
-              'totals': r.get('totals', {}),
-              'db_counts': r.get('db_counts', {}),
+              "run_at": r.get("run_at"),
+              "trigger_source": r.get("trigger_source"),
+              "duration_seconds": r.get("duration_seconds"),
+              "dry_run": r.get("dry_run"),
+              "totals": r.get("totals", {}),
+              "sources_summary": {
+                  k: {"fetched": v.get("fetched"), "inserted": v.get("inserted"), "rejected": v.get("rejected"), "skipped": v.get("skip_existing"), "errors": v.get("errors")}
+                  for k, v in (r.get("sources") or {}).items()
+              },
+              "db_counts": r.get("db_counts", {}),
           }
           print(json.dumps(out, indent=2))
-          "
+          PY
             echo '```' >> $GITHUB_STEP_SUMMARY
           else
             echo "## Jobs Aggregator — No report generated" >> $GITHUB_STEP_SUMMARY
