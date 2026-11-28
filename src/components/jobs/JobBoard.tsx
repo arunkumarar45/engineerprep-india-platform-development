@@ -76,12 +76,14 @@ const EXPERIENCE_OPTIONS = [
 ];
 
 const SOURCE_LABELS: Record<string, string> = {
-  REMOTIVE:   "Remotive",
-  ARBEITNOW:  "Arbeitnow",
-  REMOTEOK:   "RemoteOK",
-  JOBICY:     "Jobicy",
-  GREENHOUSE: "Company ATS",
-  LEVER:      "Company ATS",
+  REMOTIVE:    "Remotive",
+  ARBEITNOW:   "Arbeitnow",
+  REMOTEOK:    "RemoteOK",
+  JOBICY:      "Jobicy",
+  GREENHOUSE:  "Company ATS",
+  LEVER:       "Company ATS",
+  INTERNSHALA: "Internshala",
+  LINKEDIN:    "LinkedIn",
 };
 
 export function JobBoard({

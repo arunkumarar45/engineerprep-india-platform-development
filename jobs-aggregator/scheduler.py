@@ -38,6 +38,8 @@ from sources.remoteok import RemoteOKSource
 from sources.jobicy import JobicySource
 from sources.greenhouse import GreenhouseSource
 from sources.lever import LeverSource
+from sources.internshala import InternshalaSource
+from sources.linkedin import LinkedInSource
 from pipeline.normalizer import normalize_job
 from pipeline.filter import filter_job
 from pipeline.classifier import classify_category, extract_tags
@@ -60,6 +62,8 @@ ALL_SOURCES = [
     JobicySource(),
     GreenhouseSource(),
     LeverSource(),
+    InternshalaSource(),
+    LinkedInSource(),
 ]
 
 

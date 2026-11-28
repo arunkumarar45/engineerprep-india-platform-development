@@ -57,6 +57,8 @@ def normalize_job(raw_job: "RawJob") -> dict:
     short_description = _make_short_description(raw_job.description or "")
     app_url = (raw_job.application_url or "").strip()
     source_url = (raw_job.source_url or app_url).strip()
+    if not source_url.startswith(("http://", "https://")):
+        source_url = app_url if app_url.startswith(("http://", "https://")) else ""
 
     # Work mode
     wm_map = {"ONSITE": "ONSITE", "REMOTE": "REMOTE", "HYBRID": "HYBRID"}

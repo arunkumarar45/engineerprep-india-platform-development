@@ -21,7 +21,7 @@ import { JobApplyButton } from "./JobApplyButton";
 import { CompanyLogo } from "@/components/jobs/CompanyLogo";
 import { getOpportunity, getSavedOpportunityIds } from "@/lib/queries";
 import { getSessionUser } from "@/lib/auth";
-import { daysUntil, formatDate, formatSalary, jsonArray } from "@/lib/utils";
+import { daysUntil, formatDate, formatSalary, jsonArray, isValidHttpUrl, getApplyLabel } from "@/lib/utils";
 import { BreadcrumbsJsonLd, JobPostingJsonLd } from "@/components/seo/JsonLd";
 import { absoluteUrl } from "@/lib/site-config";
 
@@ -125,13 +125,11 @@ export default async function JobDetailPage({ params }: PageProps) {
         ? extractResponsibilities(job.description)
         : [];
 
-  // For aggregated jobs: use default hiring process if none stored
+  // Use stored hiring process if available; fall back to default for all jobs
   const displayHiringProcess =
     hiringProcess.length > 0
       ? hiringProcess
-      : (job as any).isAggregated
-        ? DEFAULT_HIRING_PROCESS
-        : [];
+      : DEFAULT_HIRING_PROCESS;
 
   // Company logo: real image > Google favicon > coloured initials
   const companyWebsite = (job as any).companyWebsite as string | null | undefined;
@@ -146,7 +144,10 @@ export default async function JobDetailPage({ params }: PageProps) {
 
   // Apply URL: for all jobs redirect directly to company/portal
   const sourceUrl = (job as any).sourceUrl as string | null | undefined;
-  const applyUrl = sourceUrl || job.applicationUrl;
+  const validAppUrl = isValidHttpUrl(job.applicationUrl) ? job.applicationUrl.trim() : null;
+  const validSrcUrl = isValidHttpUrl(sourceUrl) ? sourceUrl.trim() : null;
+  const applyUrl = validAppUrl || validSrcUrl;
+  const applyLabel = getApplyLabel(applyUrl);
   const isAggregated = Boolean((job as any).isAggregated);
   const hasGD = hasGDRound(job.companyName);
 
@@ -279,7 +280,7 @@ export default async function JobDetailPage({ params }: PageProps) {
                   rel="noopener noreferrer"
                   className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-3 text-xs font-bold text-brand-700 hover:bg-brand-100"
                 >
-                  <ExternalLink className="size-3.5" /> Apply on company site
+                  <ExternalLink className="size-3.5" /> {applyLabel}
                 </a>
               )}
             </div>
@@ -342,7 +343,7 @@ export default async function JobDetailPage({ params }: PageProps) {
           {displayHiringProcess.length > 0 && (
             <section id="process" className="epi-card p-5">
               <h3 className="text-sm font-bold text-ink-900">Hiring process</h3>
-              {isAggregated && hiringProcess.length === 0 && (
+              {hiringProcess.length === 0 && (
                 <p className="mt-1 text-xs text-ink-500">
                   Typical hiring stages for this type of role. Check the company&apos;s careers page for exact details.
                 </p>
@@ -409,7 +410,7 @@ export default async function JobDetailPage({ params }: PageProps) {
                 rel="noopener noreferrer"
                 className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-4 py-2 text-xs font-bold text-white hover:bg-brand-600"
               >
-                <ExternalLink className="size-3.5" /> Go to Application Page →
+                <ExternalLink className="size-3.5" /> {applyLabel} →
               </a>
             </div>
           )}

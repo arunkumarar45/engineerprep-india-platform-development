@@ -69,7 +69,7 @@ class JobicySource(BaseSource):
                         location=location,
                         description=item.get("jobDescription", ""),
                         application_url=app_url,
-                        source_url=item.get("jobExcerpt") or app_url,
+                        source_url=item.get("url") or app_url,
                         job_type="INTERNSHIP" if "intern" in (item.get("jobTitle") or "").lower() else "FULL_TIME",
                         work_mode="REMOTE",
                         required_skills=skills[:15],

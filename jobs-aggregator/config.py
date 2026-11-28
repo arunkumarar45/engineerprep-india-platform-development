@@ -16,12 +16,14 @@ DATABASE_URL = os.getenv(
 
 # ── Sources ───────────────────────────────────────────────────────────────────
 SOURCES_ENABLED = {
-    "remotive":   True,
-    "arbeitnow":  True,
-    "remoteok":   True,
-    "jobicy":     True,
-    "greenhouse": True,
-    "lever":      True,
+    "remotive":    True,
+    "arbeitnow":   True,
+    "remoteok":    True,
+    "jobicy":      True,
+    "greenhouse":  True,
+    "lever":       True,
+    "internshala": True,
+    "linkedin":    True,
 }
 
 # Greenhouse company slugs (public ATS — https://boards-api.greenhouse.io/v1/boards/{slug}/jobs)
@@ -145,6 +147,8 @@ INDIAN_LOCATION_KEYWORDS = [
     "india", "bengaluru", "bangalore", "hyderabad", "pune", "mumbai",
     "chennai", "delhi", "noida", "gurugram", "gurgaon", "kolkata",
     "ahmedabad", "kochi", "mysuru", "mysore", "remote", "blr",
+    "jaipur", "lucknow", "coimbatore", "indore", "bhopal", "chandigarh",
+    "nagpur", "vadodara", "visakhapatnam", "trivandrum", "thiruvananthapuram",
 ]
 
 # ── Language & Geography Filters (for remote jobs) ────────────────────────────

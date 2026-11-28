@@ -4,36 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Bookmark, BookmarkCheck, ExternalLink } from "lucide-react";
 import { Button, useToast } from "@/components/ui";
-
-// Detect if a URL is a job portal (not the company's own site)
-// So we can label the button accordingly
-const JOB_PORTALS: Record<string, string> = {
-  "remotive.com":   "Remotive",
-  "remoteok.com":   "RemoteOK",
-  "jobicy.com":     "Jobicy",
-  "arbeitnow.com":  "Arbeitnow",
-  "linkedin.com":   "LinkedIn",
-  "naukri.com":     "Naukri",
-  "indeed.com":     "Indeed",
-  "greenhouse.io":  "Greenhouse",
-  "lever.co":       "Lever",
-  "instahyre.com":  "Instahyre",
-  "unstop.com":     "Unstop",
-  "internshala.com":"Internshala",
-};
-
-function getApplyLabel(url: string | null | undefined): string {
-  if (!url) return "Apply Now";
-  try {
-    const hostname = new URL(url).hostname.replace(/^www\./, "");
-    for (const [domain, label] of Object.entries(JOB_PORTALS)) {
-      if (hostname.includes(domain)) return `Apply on ${label}`;
-    }
-  } catch {
-    // ignore malformed URLs
-  }
-  return "Apply on Company Site";
-}
+import { isValidHttpUrl, getApplyLabel } from "@/lib/utils";
 
 export function JobApplyButton({
   jobId,
@@ -80,9 +51,12 @@ export function JobApplyButton({
     }
   }
 
-  // Always open the company / portal link — never show an in-app form.
-  // Priority: sourceUrl (direct listing) > applicationUrl (company careers page)
-  const applyUrl = sourceUrl || applicationUrl;
+  // Always open the company / portal link directly in a new tab.
+  // Validate that candidate URLs are well-formed http(s) URLs.
+  // Priority: valid applicationUrl > valid sourceUrl
+  const validAppUrl = isValidHttpUrl(applicationUrl) ? applicationUrl.trim() : null;
+  const validSrcUrl = isValidHttpUrl(sourceUrl) ? sourceUrl.trim() : null;
+  const applyUrl = validAppUrl || validSrcUrl;
   const applyLabel = getApplyLabel(applyUrl);
 
   return (

@@ -85,6 +85,9 @@ def _is_non_india_company(job: dict) -> bool:
 
 
 def _is_india_relevant(job: dict) -> bool:
+    src = (job.get("source") or "").upper()
+    if src in ("INTERNSHALA",):
+        return True
     loc = (job.get("location") or "").lower()
     work_mode = (job.get("work_mode") or "").upper()
     if work_mode == "REMOTE":

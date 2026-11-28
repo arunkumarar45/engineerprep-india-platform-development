@@ -105,3 +105,45 @@ export function difficultyTone(value: string): BadgeTone {
   if (v.includes("HARD") || v.includes("ADVANCED")) return "error";
   return "neutral";
 }
+
+const JOB_PORTALS: Record<string, string> = {
+  "remotive.com":    "Remotive",
+  "remoteok.com":    "RemoteOK",
+  "jobicy.com":      "Jobicy",
+  "arbeitnow.com":   "Arbeitnow",
+  "linkedin.com":    "LinkedIn",
+  "internshala.com": "Internshala",
+  "naukri.com":      "Naukri",
+  "indeed.com":      "Indeed",
+  "greenhouse.io":   "Greenhouse",
+  "lever.co":        "Lever",
+  "instahyre.com":   "Instahyre",
+  "unstop.com":      "Unstop",
+  "wellfound.com":   "Wellfound",
+  "angellist.com":   "Wellfound",
+};
+
+export function isValidHttpUrl(str: string | null | undefined): str is string {
+  if (!str) return false;
+  const trimmed = str.trim();
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export function getApplyLabel(url: string | null | undefined): string {
+  if (!isValidHttpUrl(url)) return "Apply on Company Site";
+  try {
+    const hostname = new URL(url).hostname.replace(/^www\./, "");
+    for (const [domain, label] of Object.entries(JOB_PORTALS)) {
+      if (hostname.includes(domain)) return `Apply on ${label}`;
+    }
+  } catch {
+    // ignore
+  }
+  return "Apply on Company Site";
+}
+
