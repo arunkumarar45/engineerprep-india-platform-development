@@ -300,6 +300,23 @@ export async function GET(
       return apiSuccess({ logs }, "Audit logs fetched");
     }
 
+    /* ---- Fix bad source_url values (run once after deploy) ---- */
+    if (section === "fix-jobs-urls") {
+      const result = await db.execute(sql`
+        UPDATE opportunities
+        SET source_url = application_url
+        WHERE source_url IS NOT NULL
+          AND source_url NOT LIKE 'http%'
+          AND application_url LIKE 'http%'
+      `);
+      const updated = (result as unknown as { rowCount?: number }).rowCount ?? 0;
+      await writeAuditLog(admin.id, "FIX", "opportunities", undefined, {
+        action: "fix-source-urls",
+        updated,
+      });
+      return apiSuccess({ updated }, `Fixed ${updated} bad source_url rows`);
+    }
+
     return apiError("Unknown admin section", 404);
   } catch (error) {
     return handleError(error, "Admin request failed");
