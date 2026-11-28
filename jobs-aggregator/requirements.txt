@@ -4,3 +4,5 @@ python-dotenv==1.0.1
 pytest==7.4.4
 responses==0.24.1
 beautifulsoup4==4.12.3
+lxml==5.2.1
+urllib3==2.2.1

@@ -1,4 +1,4 @@
-"""psycopg2 connection to local PostgreSQL."""
+"""psycopg2 connection — supports both local PostgreSQL and Neon (SSL)."""
 from __future__ import annotations
 
 import urllib.parse
@@ -11,15 +11,22 @@ log = get_logger("db")
 
 
 def _parse_url(url: str) -> dict:
-    """Parse postgresql:// URL into psycopg2 keyword args."""
+    """Parse postgresql:// URL into psycopg2 keyword args.
+    Handles ?sslmode=require used by Neon and other hosted DBs.
+    """
     parsed = urllib.parse.urlparse(url)
-    return {
+    qs = urllib.parse.parse_qs(parsed.query)
+    params: dict = {
         "host":     parsed.hostname or "127.0.0.1",
         "port":     parsed.port or 5432,
         "dbname":   parsed.path.lstrip("/"),
         "user":     urllib.parse.unquote(parsed.username or ""),
         "password": urllib.parse.unquote(parsed.password or ""),
     }
+    # Pass sslmode if present in query string (e.g. ?sslmode=require for Neon)
+    if "sslmode" in qs:
+        params["sslmode"] = qs["sslmode"][0]
+    return params
 
 
 def get_connection():
