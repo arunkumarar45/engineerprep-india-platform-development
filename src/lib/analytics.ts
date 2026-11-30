@@ -21,14 +21,25 @@ declare global {
 }
 
 /**
- * Checks whether Google Analytics is active and initialized in the browser.
+ * Retrieves the global gtag function, initializing the dataLayer buffer if needed.
+ * Ensures events are safely queued even if called before gtag.js has finished downloading.
+ */
+function getGtag(): ((...args: unknown[]) => void) | null {
+  if (typeof window === "undefined" || !GA_MEASUREMENT_ID) return null;
+  window.dataLayer = window.dataLayer || [];
+  if (typeof window.gtag !== "function") {
+    window.gtag = function () {
+      (window.dataLayer = window.dataLayer || []).push(arguments);
+    };
+  }
+  return window.gtag;
+}
+
+/**
+ * Checks whether Google Analytics is active and supported in the current environment.
  */
 export function isAnalyticsActive(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.gtag === "function" &&
-    Boolean(GA_MEASUREMENT_ID)
-  );
+  return typeof window !== "undefined" && Boolean(GA_MEASUREMENT_ID);
 }
 
 /**
@@ -73,14 +84,15 @@ function sanitizeParams(
 }
 
 /**
- * Tracks a page_view event on initial load and client-side route transitions.
+ * Tracks a page_view event on client-side route transitions.
  */
 export function trackPageView(url: string, title?: string) {
-  if (!isAnalyticsActive()) return;
+  const gtag = getGtag();
+  if (!gtag) return;
   const pageTitle =
     title || (typeof document !== "undefined" ? document.title : "");
 
-  window.gtag!("event", "page_view", {
+  gtag("event", "page_view", {
     page_location: typeof window !== "undefined" ? window.location.href : url,
     page_path: url,
     page_title: pageTitle,
@@ -88,15 +100,16 @@ export function trackPageView(url: string, title?: string) {
 }
 
 /**
- * Tracks generic custom events with sanitization.
+ * Tracks generic custom events with sanitization and dataLayer buffering.
  */
 export function trackEvent(
   eventName: string,
   params?: Record<string, unknown>
 ) {
-  if (!isAnalyticsActive()) return;
+  const gtag = getGtag();
+  if (!gtag) return;
   const sanitized = sanitizeParams(params);
-  window.gtag!("event", eventName, sanitized);
+  gtag("event", eventName, sanitized);
 }
 
 /**
