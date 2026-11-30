@@ -176,27 +176,49 @@ export function ResourceCard({
       </div>
 
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4 sm:flex-nowrap">
-        <span className="text-[0.68rem] text-ink-500">
-          {resource.fileSize} · {resource.downloadCount.toLocaleString()} downloads
-        </span>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Link
-            href={`/vtu/view/${resource.id}`}
-            target="_blank"
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-700 transition-colors hover:border-brand-400 hover:text-brand-600 focus:outline-none"
-          >
-            <Eye className="size-3.5" /> View
-          </Link>
-          {resource.fileUrl && resource.fileUrl.trim() !== "" ? (
-            <Button size="sm" onClick={onDownload} loading={downloading}>
-              <Download className="size-3.5" /> Download
-            </Button>
-          ) : (
-            <span className="inline-flex h-8 items-center rounded-lg border border-line bg-surface/60 px-2 text-[0.65rem] font-semibold text-ink-500">
-              Curriculum Link
-            </span>
-          )}
-        </div>
+        {(() => {
+          const fileUrl = resource.fileUrl?.trim() ?? "";
+          const isExternalRef =
+            /^https?:\/\//i.test(fileUrl) && !fileUrl.includes("drive.google.com");
+          return (
+            <>
+              <span className="text-[0.68rem] text-ink-500">
+                {isExternalRef
+                  ? `${resource.fileSize || "External Reference"} · Official / External`
+                  : `${resource.fileSize} · ${resource.downloadCount.toLocaleString()} downloads`}
+              </span>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Link
+                  href={`/vtu/view/${resource.id}`}
+                  target="_blank"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-700 transition-colors hover:border-brand-400 hover:text-brand-600 focus:outline-none"
+                >
+                  <Eye className="size-3.5" /> View
+                </Link>
+                {fileUrl !== "" ? (
+                  isExternalRef ? (
+                    <a
+                      href={fileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-brand-500 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-brand-600 focus:outline-none"
+                    >
+                      <ExternalLink className="size-3.5" /> Open Link
+                    </a>
+                  ) : (
+                    <Button size="sm" onClick={onDownload} loading={downloading}>
+                      <Download className="size-3.5" /> Download
+                    </Button>
+                  )
+                ) : (
+                  <span className="inline-flex h-8 items-center rounded-lg border border-line bg-surface/60 px-2 text-[0.65rem] font-semibold text-ink-500">
+                    Curriculum Link
+                  </span>
+                )}
+              </div>
+            </>
+          );
+        })()}
       </div>
     </Card>
   );

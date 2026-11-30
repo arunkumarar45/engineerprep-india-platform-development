@@ -63,17 +63,51 @@ export function VtuDocumentViewer({
     doc.fileUrl && !isSelfViewUrl && doc.fileUrl.includes("drive.google.com")
   );
 
-  // Local PDF check: local static PDF file
+  // Same-origin local static PDF files hosted on this platform
   const isLocalPdf = Boolean(
     doc.fileUrl &&
       !isSelfViewUrl &&
-      (doc.fileUrl.startsWith("/vtu-official-") ||
-        doc.fileUrl.startsWith("/vtu-notes/") ||
-        (doc.fileUrl.startsWith("/") && doc.fileUrl.endsWith(".pdf")) ||
-        (doc.fileUrl.startsWith("http") && doc.fileUrl.endsWith(".pdf")))
+      doc.fileUrl.startsWith("/") &&
+      doc.fileUrl.toLowerCase().endsWith(".pdf")
   );
 
-  const hasEmbeddableDocument = !isSelfViewUrl && (isLocalPdf || isGoogleDrive);
+  // Extract YouTube embed URL (youtube-nocookie.com) for curated official/VTU video lectures
+  const youtubeEmbedUrl = (() => {
+    if (!doc.fileUrl || isSelfViewUrl) return null;
+    try {
+      const u = new URL(doc.fileUrl);
+      const host = u.hostname.replace(/^www\./, "");
+      if (host === "youtu.be") {
+        const vid = u.pathname.replace(/^\//, "").split("/")[0];
+        return vid ? `https://www.youtube-nocookie.com/embed/${vid}` : null;
+      }
+      if (host === "youtube.com" || host === "m.youtube.com") {
+        const listId = u.searchParams.get("list");
+        const vid = u.searchParams.get("v");
+        if (u.pathname === "/playlist" && listId) {
+          return `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(listId)}`;
+        }
+        if (vid) {
+          return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(vid)}`;
+        }
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  })();
+
+  const isVideoLecture = Boolean(youtubeEmbedUrl);
+  const isExternalReference = Boolean(
+    doc.fileUrl &&
+      !isSelfViewUrl &&
+      !isLocalPdf &&
+      !isGoogleDrive &&
+      !isVideoLecture &&
+      /^https?:\/\//i.test(doc.fileUrl)
+  );
+
+  const hasEmbeddableDocument = !isSelfViewUrl && (isLocalPdf || isGoogleDrive || isVideoLecture);
 
   // Google Drive file ID extraction for direct download
   const driveMatch = isGoogleDrive ? doc.fileUrl.match(/\/d\/([a-zA-Z0-9_-]+)/) : null;
@@ -161,14 +195,19 @@ export function VtuDocumentViewer({
 
         {/* Global Actions */}
         <div className="flex flex-wrap items-center gap-2">
-          {hasEmbeddableDocument && (
+          {(hasEmbeddableDocument || isExternalReference) && (
             <a
               href={directViewUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand-300 bg-brand-50/70 px-3 text-xs font-semibold text-brand-700 shadow-sm transition hover:bg-brand-100"
             >
-              <ExternalLink className="size-3.5" /> Fullscreen / New Tab
+              <ExternalLink className="size-3.5" />{" "}
+              {isVideoLecture
+                ? "Watch on YouTube"
+                : isExternalReference
+                ? "Open Source Link"
+                : "Fullscreen / New Tab"}
             </a>
           )}
 
@@ -177,7 +216,7 @@ export function VtuDocumentViewer({
             {copied ? "Copied Link" : "Share"}
           </Button>
 
-          {hasEmbeddableDocument && (
+          {(isLocalPdf || isGoogleDrive) && (
             <Button size="sm" onClick={handleDownload} className="bg-brand-500 hover:bg-brand-600 text-white">
               <Download className="size-3.5" /> Download ({doc.fileSize})
             </Button>
@@ -251,14 +290,14 @@ export function VtuDocumentViewer({
           </div>
         </div>
 
-        {/* PRIMARY HERO: Embedded PDF Viewer */}
+        {/* PRIMARY HERO: Embedded PDF / Video / External Reference Viewer */}
         {hasEmbeddableDocument ? (
           <div className="no-print overflow-hidden rounded-2xl border-2 border-line bg-ink-950 shadow-lg">
             {/* Embedded Viewer Controls */}
             <div className="flex items-center justify-between border-b border-white/10 bg-ink-900 px-4 py-2.5 text-white">
               <div className="flex items-center gap-2">
                 <span className="flex size-6 items-center justify-center rounded bg-brand-500 text-[10px] font-bold text-white">
-                  PDF
+                  {isVideoLecture ? "VID" : "PDF"}
                 </span>
                 <span className="truncate text-xs font-semibold text-ink-100 max-w-[260px] sm:max-w-md">
                   {doc.fileName || `${doc.subjectCode ?? "VTU"}-Document.pdf`}
@@ -273,14 +312,17 @@ export function VtuDocumentViewer({
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-white/20"
                 >
-                  <ExternalLink className="size-3.5" /> Fullscreen / New Tab
+                  <ExternalLink className="size-3.5" />{" "}
+                  {isVideoLecture ? "Watch on YouTube" : "Fullscreen / New Tab"}
                 </a>
-                <button
-                  onClick={handleDownload}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-1 text-xs font-semibold text-white transition hover:bg-brand-600"
-                >
-                  <Download className="size-3.5" /> Download
-                </button>
+                {!isVideoLecture && (
+                  <button
+                    onClick={handleDownload}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-1 text-xs font-semibold text-white transition hover:bg-brand-600"
+                  >
+                    <Download className="size-3.5" /> Download
+                  </button>
+                )}
               </div>
             </div>
 
@@ -313,26 +355,68 @@ export function VtuDocumentViewer({
               </div>
             )}
 
-            {/* Direct In-Browser Document Viewer */}
-            <div className="relative h-[82vh] min-h-[680px] w-full bg-white">
-              {isGoogleDrive ? (
+            {/* Direct In-Browser Document / Video Viewer */}
+            {youtubeEmbedUrl ? (
+              <div className="relative aspect-video w-full bg-black">
                 <iframe
-                  src={
-                    doc.fileUrl.includes("/preview")
-                      ? doc.fileUrl
-                      : `${doc.fileUrl.replace(/\/(view|edit).*$/, "")}/preview`
-                  }
-                  className="h-full w-full border-none bg-white"
-                  allow="autoplay"
-                  title={`${doc.title} - Official VTU Document`}
+                  src={youtubeEmbedUrl}
+                  className="h-full w-full border-none"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                  title={`${doc.title} - Official VTU Video Lecture`}
                 />
-              ) : (
-                <iframe
-                  src={`${doc.fileUrl}#toolbar=1&navpanes=1`}
-                  className="h-full w-full border-none bg-white"
-                  title={`${doc.title} - Official VTU Document`}
-                />
-              )}
+              </div>
+            ) : (
+              <div className="relative h-[82vh] min-h-[680px] w-full bg-white">
+                {isGoogleDrive ? (
+                  <iframe
+                    src={
+                      doc.fileUrl.includes("/preview")
+                        ? doc.fileUrl
+                        : `${doc.fileUrl.replace(/\/(view|edit).*$/, "")}/preview`
+                    }
+                    className="h-full w-full border-none bg-white"
+                    allow="autoplay"
+                    title={`${doc.title} - Official VTU Document`}
+                  />
+                ) : (
+                  <iframe
+                    src={`${doc.fileUrl}#toolbar=1&navpanes=1`}
+                    className="h-full w-full border-none bg-white"
+                    title={`${doc.title} - Official VTU Document`}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+        ) : isExternalReference ? (
+          /* Clean External Attribution Card for Official / Institutional Portals */
+          <div className="rounded-2xl border border-line bg-white p-8 text-center shadow-sm">
+            <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-brand-50 text-brand-600">
+              <ExternalLink className="size-6" />
+            </div>
+            <h3 className="text-base font-bold text-ink-900">
+              Externally Hosted Academic Resource
+            </h3>
+            <p className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-ink-600">
+              {doc.description ||
+                "This verified study resource is hosted directly by the official publisher or academic institution."}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              <a
+                href={doc.fileUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-600"
+              >
+                <ExternalLink className="size-3.5" /> Open External Resource ↗
+              </a>
+              <Link
+                href={`/vtu/syllabus`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink-700 transition hover:border-brand-300 hover:text-brand-600"
+              >
+                <FileText className="size-3.5" /> View Prescribed Syllabus
+              </Link>
             </div>
           </div>
         ) : (
