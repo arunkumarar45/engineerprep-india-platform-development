@@ -16,6 +16,7 @@ import {
   Share2,
 } from "lucide-react";
 import { Badge, Button } from "@/components/ui";
+import { trackFileDownload, trackSelectContent } from "@/lib/analytics";
 
 interface DocumentData {
   id: string;
@@ -155,6 +156,14 @@ export function VtuDocumentViewer({
   }
 
   function handleDownload() {
+    trackFileDownload({
+      fileName: doc.fileName || doc.title,
+      fileUrl: directDownloadUrl || doc.fileUrl,
+      resourceType: doc.resourceType,
+      resourceTitle: doc.title,
+      subjectCode: doc.subjectCode,
+    });
+
     if (isLocalPdf) {
       const a = document.createElement("a");
       a.href = doc.fileUrl;
@@ -200,6 +209,15 @@ export function VtuDocumentViewer({
               href={directViewUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => {
+                trackSelectContent({
+                  contentType: isVideoLecture ? "VIDEO_LECTURE" : doc.resourceType,
+                  itemId: doc.id,
+                  itemName: doc.title,
+                  subjectCode: doc.subjectCode,
+                  moduleNumber: doc.moduleNumber,
+                });
+              }}
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand-300 bg-brand-50/70 px-3 text-xs font-semibold text-brand-700 shadow-sm transition hover:bg-brand-100"
             >
               <ExternalLink className="size-3.5" />{" "}

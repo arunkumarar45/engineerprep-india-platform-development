@@ -22,6 +22,7 @@ import {
 import { Badge, Button, Card, ProgressBar, difficultyTone } from "@/components/ui";
 import { cn, daysUntil, formatDate, formatSalary, initials } from "@/lib/utils";
 import { CompanyLogo } from "@/components/jobs/CompanyLogo";
+import { trackSelectContent, trackFileDownload } from "@/lib/analytics";
 
 /* ------------------------------ StatCard ----------------------------- */
 
@@ -147,6 +148,15 @@ export function ResourceCard({
         <Link
           href={`/vtu/view/${resource.id}`}
           target="_blank"
+          onClick={() => {
+            trackSelectContent({
+              contentType: resource.resourceType,
+              itemId: resource.id,
+              itemName: resource.title,
+              subjectCode: resource.subjectCode,
+              moduleNumber: resource.moduleNumber,
+            });
+          }}
           className="transition-colors hover:text-brand-600 hover:underline"
         >
           {resource.title}
@@ -191,6 +201,15 @@ export function ResourceCard({
                 <Link
                   href={`/vtu/view/${resource.id}`}
                   target="_blank"
+                  onClick={() => {
+                    trackSelectContent({
+                      contentType: resource.resourceType,
+                      itemId: resource.id,
+                      itemName: resource.title,
+                      subjectCode: resource.subjectCode,
+                      moduleNumber: resource.moduleNumber,
+                    });
+                  }}
                   className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-700 transition-colors hover:border-brand-400 hover:text-brand-600 focus:outline-none"
                 >
                   <Eye className="size-3.5" /> View
@@ -201,6 +220,15 @@ export function ResourceCard({
                       href={fileUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() => {
+                        trackFileDownload({
+                          fileName: resource.title,
+                          fileUrl: fileUrl,
+                          resourceType: resource.resourceType,
+                          resourceTitle: resource.title,
+                          subjectCode: resource.subjectCode,
+                        });
+                      }}
                       className="inline-flex h-8 items-center gap-1 rounded-lg bg-brand-500 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-brand-600 focus:outline-none"
                     >
                       <ExternalLink className="size-3.5" /> Open Link

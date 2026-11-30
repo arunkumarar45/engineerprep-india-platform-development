@@ -27,6 +27,7 @@ import { cn, initials, relativeTime } from "@/lib/utils";
 import type { SessionUser } from "@/lib/auth";
 import { Button, Modal } from "@/components/ui";
 import { Brandmark, MobileHeaderBrandmark } from "@/components/brand/Logo";
+import { trackSearch, trackSelectContent } from "@/lib/analytics";
 
 // Re-export for backward compatibility
 export { Brandmark, MobileHeaderBrandmark };
@@ -111,8 +112,10 @@ export function Navbar({
           signal: controller.signal,
         });
         const json = await res.json();
-        setHits(json?.data ?? []);
+        const results = json?.data ?? [];
+        setHits(results);
         setSearchOpen(true);
+        trackSearch(query, "navbar_global", results.length);
       } catch {
         /* aborted */
       }
@@ -218,7 +221,14 @@ export function Navbar({
                   <Link
                     key={`${hit.kind}-${hit.id}`}
                     href={hit.href}
-                    onClick={() => setSearchOpen(false)}
+                    onClick={() => {
+                      setSearchOpen(false);
+                      trackSelectContent({
+                        contentType: hit.kind,
+                        itemId: hit.id,
+                        itemName: hit.title,
+                      });
+                    }}
                     className="flex items-start gap-2.5 rounded-lg px-3 py-2 transition hover:bg-brand-50"
                   >
                     <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-brand-50 text-brand-500">
@@ -445,6 +455,11 @@ export function Navbar({
                     onClick={() => {
                       setMobileSearchVisible(false);
                       setQuery("");
+                      trackSelectContent({
+                        contentType: hit.kind,
+                        itemId: hit.id,
+                        itemName: hit.title,
+                      });
                     }}
                     className="flex items-start gap-2.5 rounded-lg bg-white px-3 py-2.5 mb-1 last:mb-0 hover:bg-brand-50"
                   >

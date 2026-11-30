@@ -9,6 +9,7 @@ import { Brandmark } from "@/components/layout/Navbar";
 import { Button, Field, Input, Select, useToast } from "@/components/ui";
 import { passwordStrength } from "@/lib/auth-utils";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
+import { trackAuth } from "@/lib/analytics";
 
 const BRANCHES = [
   "Computer Science & Engineering",
@@ -102,6 +103,7 @@ export default function RegisterPage() {
         description: "Welcome to EngineerPrep India. Redirecting to your dashboard.",
         tone: "success",
       });
+      trackAuth("credentials", "sign_up");
       router.push("/dashboard");
       router.refresh();
     } catch {

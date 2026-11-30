@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { trackAuth } from "@/lib/analytics";
 
 interface GoogleSignInButtonProps {
   text?: string;
@@ -18,6 +19,7 @@ export function GoogleSignInButton({
 
   const handleClick = () => {
     setLoading(true);
+    trackAuth("google", "login");
     const target = nextUrl
       ? `/api/v1/auth/google?next=${encodeURIComponent(nextUrl)}`
       : "/api/v1/auth/google";

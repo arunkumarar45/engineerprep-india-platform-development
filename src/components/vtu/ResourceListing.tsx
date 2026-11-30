@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   BookMarked,
@@ -27,6 +27,11 @@ import {
 import { ResourceCard } from "@/components/cards";
 import { ResourceUploadDialog } from "./ResourceUploadDialog";
 import { cn } from "@/lib/utils";
+import {
+  trackSearch,
+  trackFileDownload,
+  trackFilterSelection,
+} from "@/lib/analytics";
 
 export type ResourceRow = {
   id: string;
@@ -197,6 +202,15 @@ export function ResourceListing({
   const current = Math.min(page, pages);
   const visible = filtered.slice((current - 1) * pageSize, current * pageSize);
 
+  useEffect(() => {
+    if (q.trim().length >= 2) {
+      const timer = window.setTimeout(() => {
+        trackSearch(q, "vtu_resources", filtered.length);
+      }, 500);
+      return () => window.clearTimeout(timer);
+    }
+  }, [q, filtered.length]);
+
   function reset() {
     setQ("");
     setBranchId("");
@@ -219,6 +233,13 @@ export function ResourceListing({
       });
       const json = await res.json();
       if (res.ok && json.data?.fileUrl) {
+        trackFileDownload({
+          fileName: resource.title,
+          fileUrl: json.data.fileUrl,
+          resourceType: resource.resourceType,
+          resourceTitle: resource.title,
+          subjectCode: resource.subjectCode,
+        });
         window.open(json.data.fileUrl, "_blank", "noopener");
         push({
           title: "Download started",
@@ -327,6 +348,10 @@ export function ResourceListing({
                   setBranchId(value);
                   setSubjectId("");
                   setPage(1);
+                  if (value) {
+                    const b = meta.branches.find((item) => item.id === value);
+                    trackFilterSelection("branch", b ? b.code : value);
+                  }
                 }}
                 className="w-full lg:w-auto"
                 options={[
@@ -344,6 +369,10 @@ export function ResourceListing({
                   setSemesterId(value);
                   setSubjectId("");
                   setPage(1);
+                  if (value) {
+                    const s = meta.semesters.find((item) => item.id === value);
+                    trackFilterSelection("semester", s ? `Sem ${s.number}` : value);
+                  }
                 }}
                 className="w-full lg:w-auto"
                 options={[
@@ -363,6 +392,10 @@ export function ResourceListing({
                 onChange={(value) => {
                   setSchemeId(value);
                   setPage(1);
+                  if (value) {
+                    const sc = meta.schemes.find((item) => item.id === value);
+                    trackFilterSelection("scheme", sc ? sc.name : value);
+                  }
                 }}
                 className="w-full lg:w-auto"
                 options={[
@@ -379,6 +412,9 @@ export function ResourceListing({
                 onChange={(value) => {
                   setSubjectId(value);
                   setPage(1);
+                  if (value) {
+                    trackFilterSelection("subject", value);
+                  }
                 }}
                 className="w-full lg:min-w-40"
                 options={[
@@ -395,6 +431,9 @@ export function ResourceListing({
                 onChange={(value) => {
                   setModule(value);
                   setPage(1);
+                  if (value) {
+                    trackFilterSelection("module", `Module ${value}`);
+                  }
                 }}
                 className="w-full lg:w-auto"
                 options={[

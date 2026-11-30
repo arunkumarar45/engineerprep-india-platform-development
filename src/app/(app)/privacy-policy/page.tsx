@@ -67,7 +67,17 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section>
-          <h2 className="text-base font-bold text-ink-900 mb-2">5. Data Retention &amp; Account Rights</h2>
+          <h2 className="text-base font-bold text-ink-900 mb-2">5. Analytics &amp; Usage Measurement</h2>
+          <p>
+            To understand platform usage trends, popular VTU study resources, and improve navigation, we utilize Google Analytics 4 (GA4) with IP anonymization enabled. GA4 collects aggregate, anonymized technical metrics (such as page path, general device type, study category search terms, and download counts).
+          </p>
+          <p className="mt-2 text-ink-600 text-xs">
+            We strictly enforce data privacy: no Personally Identifiable Information (PII) such as student names, email addresses, passwords, tokens, or confidential account records is ever transmitted to analytics services. You can opt out of Google Analytics tracking at any time by installing the official Google Analytics Opt-out Browser Add-on or enabling &ldquo;Do Not Track&rdquo; in your web browser.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-base font-bold text-ink-900 mb-2">6. Data Retention &amp; Account Rights</h2>
           <p>
             You have the right to inspect, update, or request complete deletion of your account and associated learning progress records at any time through Account Settings or by contacting support@engineerprep.in.
           </p>

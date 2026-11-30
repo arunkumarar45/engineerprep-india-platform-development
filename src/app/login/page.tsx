@@ -8,6 +8,7 @@ import { AuthLayout } from "@/components/layout";
 import { Brandmark } from "@/components/layout/Navbar";
 import { Button, Field, Input, useToast } from "@/components/ui";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
+import { trackAuth } from "@/lib/analytics";
 
 const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
   google_not_configured:
@@ -88,6 +89,7 @@ function LoginForm() {
         description: "You are now signed in.",
         tone: "success",
       });
+      trackAuth("credentials", "login");
       const next = search.get("next");
       router.push(
         next ?? (json.data.user.role === "ADMIN" ? "/admin" : "/dashboard"),
