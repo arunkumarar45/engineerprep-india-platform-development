@@ -6,8 +6,11 @@
  * authentication tokens, passwords, emails, or sensitive user content.
  */
 
+const configuredGaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 export const GA_MEASUREMENT_ID =
-  process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "G-LX1JLVB1X8";
+  !configuredGaId || configuredGaId === "G-LX1JVB1X8"
+    ? "G-LX1JLVB1X8"
+    : configuredGaId;
 
 declare global {
   interface Window {
