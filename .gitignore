@@ -51,3 +51,7 @@ jobs-aggregator/__pycache__/
 jobs-aggregator/**/__pycache__/
 jobs-aggregator/**/*.pyc
 jobs-aggregator/.pytest_cache/
+
+# Local extraction staging & scratch assets
+/scratch/
+/mohsin_alii_14_question_papers/

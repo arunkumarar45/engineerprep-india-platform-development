@@ -253,7 +253,7 @@ export default async function VtuSectionPage({
 
   const [resources, branches, semesters, schemes, subjects, stats, bookmarks] =
     await Promise.all([
-      getResources(config.type ? { type: config.type, limit: 500 } : { limit: 500 }),
+      getResources(config.type ? { type: config.type, limit: 3000 } : { limit: 3000 }),
       getBranches(),
       getSemesters(),
       getSchemes(),

@@ -137,7 +137,13 @@ export function ResourceListing({
     for (const r of resources) {
       if (r.subjectCode && r.subjectName && !map.has(r.subjectCode)) {
         if (selectedBranch && r.branchCode && r.branchCode !== selectedBranch.code) continue;
-        if (selectedSem && r.semesterNumber && r.semesterNumber !== selectedSem.number) continue;
+        if (selectedSem && r.semesterNumber && r.semesterNumber !== selectedSem.number) {
+          const isCycle12 =
+            (selectedSem.number === 1 || selectedSem.number === 2) &&
+            (r.semesterNumber === 1 || r.semesterNumber === 2) &&
+            /\b1st\s*\/\s*2nd\s*Semester\b/i.test(r.description ?? "");
+          if (!isCycle12) continue;
+        }
         map.set(r.subjectCode, { id: r.subjectCode, label: `${r.subjectCode} — ${r.subjectName}` });
       }
     }
@@ -176,7 +182,11 @@ export function ResourceListing({
       if (semesterId) {
         const sem = meta.semesters.find((s) => s.id === semesterId);
         if (sem) {
-          if (resource.semesterNumber && resource.semesterNumber !== sem.number)
+          const isCycle12 =
+            (sem.number === 1 || sem.number === 2) &&
+            (resource.semesterNumber === 1 || resource.semesterNumber === 2) &&
+            /\b1st\s*\/\s*2nd\s*Semester\b/i.test(resource.description ?? "");
+          if (!isCycle12 && resource.semesterNumber && resource.semesterNumber !== sem.number)
             return false;
         }
       }

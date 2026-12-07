@@ -206,7 +206,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     getRoadmaps().catch(() => []),
     getMockTests().catch(() => []),
     getOpportunities({}).catch(() => []),
-    getResources({ limit: 500 }).catch(() => []),
+    getResources({ limit: 3000 }).catch(() => []),
   ]);
 
   const dynamicSheets: MetadataRoute.Sitemap = sheets.map((sheet) => ({

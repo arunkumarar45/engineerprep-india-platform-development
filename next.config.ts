@@ -20,6 +20,18 @@ const nextConfig: NextConfig = {
     ? ["@aws-sdk/client-s3"]
     : ["@aws-sdk/client-s3", "@node-rs/argon2", "bullmq", "ioredis"],
 
+  // Prevent serverless functions from tracing large static VTU PDF archives into lambda bundles
+  outputFileTracingExcludes: {
+    "*": [
+      "./public/vtu-pyqs/**",
+      "./public/vtu-notes/**",
+      "./public/vtu-official-qp/**",
+      "./public/vtu-official-syllabus/**",
+      "./mohsin_alii_14_question_papers/**",
+      "./scratch/**",
+    ],
+  },
+
   // Security headers + long-lived caching for static assets
   async headers() {
     return [
