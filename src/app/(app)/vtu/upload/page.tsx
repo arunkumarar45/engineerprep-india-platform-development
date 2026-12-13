@@ -15,9 +15,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
   description:
     "Submit authentic VTU notes, question papers, and syllabus copies for verification and inclusion in the EngineerPrep India student library.",
-  alternates: {
-    canonical: absoluteUrl("/vtu/upload"),
-  },
   openGraph: {
     title: "Contribute & Upload Study Materials | EngineerPrep India",
     description:

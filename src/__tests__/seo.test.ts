@@ -221,6 +221,7 @@ describe("SEO Metadata & Sitemap Compliance", () => {
   it("marks /vtu/upload noindex and excludes it plus empty categories from sitemap without fake lastmod", async () => {
     const uploadMod = await import("@/app/(app)/vtu/upload/page");
     expect(uploadMod.metadata.robots).toEqual({ index: false, follow: true });
+    expect(uploadMod.metadata.alternates?.canonical).toBeUndefined();
 
     const realResDate = new Date("2026-12-01T10:00:00Z");
     const realJobDate = new Date("2026-12-05T08:00:00Z");

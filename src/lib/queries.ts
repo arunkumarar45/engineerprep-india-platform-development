@@ -734,6 +734,7 @@ export async function getOpportunity(id: string) {
       // Aggregator fields
       source: opportunities.source,
       sourceUrl: opportunities.sourceUrl,
+      verificationStatus: opportunities.verificationStatus,
       isAggregated: opportunities.isAggregated,
       logoUrl: opportunities.logoUrl,
       tags: opportunities.tags,

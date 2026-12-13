@@ -287,7 +287,7 @@ export function UpdateCard({
           {update.fileSize ? ` · ${update.fileSize}` : ""}
         </p>
       </div>
-      {update.fileUrl ? (
+      {update.fileUrl && !update.fileUrl.startsWith("/demo-files/") ? (
         <a
           href={update.fileUrl}
           target="_blank"
@@ -297,9 +297,14 @@ export function UpdateCard({
           <Download className="size-3.5" /> Download PDF
         </a>
       ) : (
-        <Button size="sm" variant="outline" className="mt-3 sm:mt-0 sm:ml-4" onClick={onDownload}>
-          <Download className="size-3.5" /> Official Notice
-        </Button>
+        <a
+          href="https://vtu.ac.in/en/category/examination/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-bold text-ink-900 hover:border-brand-300 hover:text-brand-600 sm:mt-0 sm:ml-4"
+        >
+          <ExternalLink className="size-3.5" /> VTU Notice Board
+        </a>
       )}
     </Card>
   );
