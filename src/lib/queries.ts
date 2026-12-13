@@ -9,7 +9,18 @@
  *  - User-specific data (progress, bookmarks, downloads) → never cached
  */
 import { unstable_cache } from "next/cache";
-import { and, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
+import {
+  aliasedTable,
+  and,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  lte,
+  or,
+  sql,
+} from "drizzle-orm";
 import { db } from "@/db";
 import {
   automationExecutions,
@@ -174,8 +185,13 @@ export async function getResources(filters: ResourceFilters = {}) {
         ilike(resources.title, `%${filters.q}%`),
         ilike(subjects.name, `%${filters.q}%`),
         ilike(subjects.code, `%${filters.q}%`),
+        ilike(resources.subjectCode, `%${filters.q}%`),
       )!,
     );
+
+  const resourceBranches = aliasedTable(branches, "resource_branches");
+  const resourceSemesters = aliasedTable(semesters, "resource_semesters");
+  const resourceSchemes = aliasedTable(schemes, "resource_schemes");
 
   return db
     .select({
@@ -194,24 +210,33 @@ export async function getResources(filters: ResourceFilters = {}) {
       subjectId: subjects.id,
       subjectName: subjects.name,
       subjectCode: subjects.code,
-      semesterNumber: semesters.number,
-      branchCode: branches.code,
-      branchName: branches.name,
-      schemeName: schemes.name,
-      schemeId: schemes.id,
+      resourceSubjectCode: resources.subjectCode,
+      semesterNumber: sql<number | null>`coalesce(${resourceSemesters.number}, ${semesters.number})`,
+      branchCode: sql<string | null>`coalesce(${resourceBranches.code}, ${branches.code})`,
+      subjectBranchCode: branches.code,
+      branchName: sql<string | null>`coalesce(${resourceBranches.name}, ${branches.name})`,
+      schemeName: sql<string | null>`coalesce(${resourceSchemes.name}, ${schemes.name})`,
+      schemeId: sql<string | null>`coalesce(${resources.schemeId}, ${subjects.schemeId})`,
     })
     .from(resources)
     .leftJoin(subjects, eq(resources.subjectId, subjects.id))
     .leftJoin(semesters, eq(subjects.semesterId, semesters.id))
     .leftJoin(branches, eq(subjects.branchId, branches.id))
     .leftJoin(schemes, eq(subjects.schemeId, schemes.id))
+    .leftJoin(resourceSemesters, eq(resources.semesterId, resourceSemesters.id))
+    .leftJoin(resourceBranches, eq(resources.branchId, resourceBranches.id))
+    .leftJoin(resourceSchemes, eq(resources.schemeId, resourceSchemes.id))
     .where(and(...conds))
     .orderBy(desc(resources.createdAt))
-    .limit(filters.limit ?? 100)   // default 100 instead of 2500 — callers request more explicitly
+    .limit(filters.limit ?? 100) // default 100 instead of 2500 — callers request more explicitly
     .offset(filters.offset ?? 0);
 }
 
 export async function getResourceById(id: string) {
+  const resourceBranches = aliasedTable(branches, "resource_branches");
+  const resourceSemesters = aliasedTable(semesters, "resource_semesters");
+  const resourceSchemes = aliasedTable(schemes, "resource_schemes");
+
   const [row] = await db
     .select({
       id: resources.id,
@@ -229,19 +254,24 @@ export async function getResourceById(id: string) {
       subjectId: subjects.id,
       subjectName: subjects.name,
       subjectCode: subjects.code,
+      resourceSubjectCode: resources.subjectCode,
       credits: subjects.credits,
-      semesterNumber: semesters.number,
-      semesterLabel: semesters.label,
-      branchCode: branches.code,
-      branchName: branches.name,
-      schemeName: schemes.name,
-      schemeId: schemes.id,
+      semesterNumber: sql<number | null>`coalesce(${resourceSemesters.number}, ${semesters.number})`,
+      semesterLabel: sql<string | null>`coalesce(${resourceSemesters.label}, ${semesters.label})`,
+      branchCode: sql<string | null>`coalesce(${resourceBranches.code}, ${branches.code})`,
+      subjectBranchCode: branches.code,
+      branchName: sql<string | null>`coalesce(${resourceBranches.name}, ${branches.name})`,
+      schemeName: sql<string | null>`coalesce(${resourceSchemes.name}, ${schemes.name})`,
+      schemeId: sql<string | null>`coalesce(${resources.schemeId}, ${subjects.schemeId})`,
     })
     .from(resources)
     .leftJoin(subjects, eq(resources.subjectId, subjects.id))
     .leftJoin(semesters, eq(subjects.semesterId, semesters.id))
     .leftJoin(branches, eq(subjects.branchId, branches.id))
     .leftJoin(schemes, eq(subjects.schemeId, schemes.id))
+    .leftJoin(resourceSemesters, eq(resources.semesterId, resourceSemesters.id))
+    .leftJoin(resourceBranches, eq(resources.branchId, resourceBranches.id))
+    .leftJoin(resourceSchemes, eq(resources.schemeId, resourceSchemes.id))
     .where(eq(resources.id, id))
     .limit(1);
 

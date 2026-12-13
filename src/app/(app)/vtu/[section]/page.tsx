@@ -10,6 +10,7 @@ import { UpdateCard } from "@/components/cards";
 import { DownloadList, ResourceListing } from "@/components/vtu/ResourceListing";
 import { BreadcrumbsJsonLd } from "@/components/seo/JsonLd";
 import { absoluteUrl } from "@/lib/site-config";
+import { resolveSubjectIdFromParams } from "@/lib/vtu-filters";
 import { getSessionUser } from "@/lib/auth";
 import {
   getBranches,
@@ -345,13 +346,16 @@ export default async function VtuSectionPage({
     );
     return match?.id ?? "";
   };
-  const resolveSubjectId = (val?: string) => {
-    if (!val) return "";
-    const match = subjects.find(
-      (s) => s.id === val || s.code.toLowerCase() === val.toLowerCase(),
-    );
-    return match?.id ?? "";
-  };
+  const resolvedBranchId = resolveBranchId(sp.branch);
+  const resolvedSemesterId = resolveSemesterId(sp.semester);
+  const resolvedSchemeId = resolveSchemeId(sp.scheme);
+  const resolveSubjectId = (val?: string) =>
+    resolveSubjectIdFromParams(val, {
+      subjects,
+      branchId: resolvedBranchId || undefined,
+      semesterId: resolvedSemesterId || undefined,
+      schemeId: resolvedSchemeId || undefined,
+    });
   const initialPage = Math.max(1, parseInt(sp.page || "1", 10) || 1);
   const initialModule =
     sp.module && ["1", "2", "3", "4", "5"].includes(sp.module) ? sp.module : "";
@@ -419,9 +423,9 @@ export default async function VtuSectionPage({
         basePath={`/vtu/${section}`}
         initialPage={initialPage}
         initialQ={sp.q?.trim() ?? ""}
-        initialBranchId={resolveBranchId(sp.branch)}
-        initialSemesterId={resolveSemesterId(sp.semester)}
-        initialSchemeId={resolveSchemeId(sp.scheme)}
+        initialBranchId={resolvedBranchId}
+        initialSemesterId={resolvedSemesterId}
+        initialSchemeId={resolvedSchemeId}
         initialSubjectId={resolveSubjectId(sp.subject)}
         initialModule={initialModule}
       />

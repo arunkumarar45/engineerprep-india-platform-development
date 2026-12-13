@@ -32,6 +32,13 @@ import {
   trackFileDownload,
   trackFilterSelection,
 } from "@/lib/analytics";
+import {
+  buildSubjectOptions,
+  matchesBranchFilter,
+  matchesSchemeFilter,
+  matchesSemesterFilter,
+  matchesSubjectFilter,
+} from "@/lib/vtu-filters";
 
 export type ResourceRow = {
   id: string;
@@ -41,10 +48,13 @@ export type ResourceRow = {
   moduleNumber?: number | null;
   fileSize: string;
   downloadCount: number;
+  subjectId?: string | null;
   subjectName?: string | null;
   subjectCode?: string | null;
+  resourceSubjectCode?: string | null;
   semesterNumber?: number | null;
   branchCode?: string | null;
+  subjectBranchCode?: string | null;
   fileUrl?: string;
   schemeName?: string | null;
   schemeId?: string | null;
@@ -119,111 +129,37 @@ export function ResourceListing({
 
   const pageSize = 9;
 
-  const subjectOptions = useMemo(() => {
-    const selectedBranch = meta.branches.find((b) => b.id === branchId);
-    const selectedSem = meta.semesters.find((s) => s.id === semesterId);
-    const selectedScheme = meta.schemes.find((s) => s.id === schemeId);
-
-    let list = meta.subjects;
-    if (branchId) {
-      list = list.filter((s) => {
-        if (s.branchId === branchId) return true;
-        if (selectedBranch && s.code.includes(selectedBranch.code)) return true;
-        return false;
-      });
-    }
-    if (semesterId) {
-      list = list.filter((s) => {
-        if (s.semesterId === semesterId) return true;
-        if (selectedSem && s.code.includes(String(selectedSem.number))) return true;
-        return false;
-      });
-    }
-    if (schemeId) {
-      const schemeKey = selectedScheme?.name.replace(/\s*Scheme$/i, "").trim().toLowerCase();
-      list = list.filter((s) => {
-        if (!s.schemeId || s.schemeId === schemeId) return true;
-        if (schemeKey && s.code.startsWith(schemeKey.slice(-2))) return true;
-        return false;
-      });
-    }
-
-    const map = new Map<string, { id: string; label: string }>();
-    for (const s of list) {
-      if (!map.has(s.code)) {
-        map.set(s.code, { id: s.id, label: `${s.code} — ${s.name}` });
-      }
-    }
-
-    // Also include any subjects appearing in current loaded resources that match branch & sem
-    for (const r of resources) {
-      if (r.subjectCode && r.subjectName && !map.has(r.subjectCode)) {
-        if (selectedBranch && r.branchCode && r.branchCode !== selectedBranch.code) continue;
-        if (selectedSem && r.semesterNumber && r.semesterNumber !== selectedSem.number) {
-          const isCycle12 =
-            (selectedSem.number === 1 || selectedSem.number === 2) &&
-            (r.semesterNumber === 1 || r.semesterNumber === 2) &&
-            /\b1st\s*\/\s*2nd\s*Semester\b/i.test(r.description ?? "");
-          if (!isCycle12) continue;
-        }
-        map.set(r.subjectCode, { id: r.subjectCode, label: `${r.subjectCode} — ${r.subjectName}` });
-      }
-    }
-
-    return Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label));
-  }, [meta.subjects, meta.branches, meta.semesters, meta.schemes, resources, branchId, semesterId, schemeId]);
+  const subjectOptions = useMemo(
+    () =>
+      buildSubjectOptions({
+        resources,
+        meta,
+        branchId,
+        semesterId,
+        schemeId,
+        selectedSubjectId: subjectId,
+      }),
+    [resources, meta, branchId, semesterId, schemeId, subjectId],
+  );
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return resources.filter((resource) => {
       if (needle) {
-        const hay = `${resource.title} ${resource.subjectName ?? ""} ${resource.subjectCode ?? ""} ${resource.description ?? ""}`.toLowerCase();
+        const hay = `${resource.title} ${resource.subjectName ?? ""} ${resource.subjectCode ?? ""} ${resource.resourceSubjectCode ?? ""} ${resource.description ?? ""}`.toLowerCase();
         if (!hay.includes(needle)) return false;
       }
-      if (subjectId) {
-        // subjectId matches either subject id or code
-        const subject = meta.subjects.find((s) => s.id === subjectId);
-        const targetCode = subject ? subject.code : subjectId;
-        if (resource.subjectCode !== targetCode) return false;
+      if (subjectId && !matchesSubjectFilter(resource, subjectId, meta)) {
+        return false;
       }
-      if (branchId) {
-        const branch = meta.branches.find((b) => b.id === branchId);
-        if (branch) {
-          if (resource.resourceType === "SYLLABUS") {
-            // Strict branch enforcement: never substitute or leak other branch syllabi
-            if (resource.branchCode && resource.branchCode !== branch.code) return false;
-            if (!resource.branchCode && resource.subjectCode) {
-              const subj = meta.subjects.find((s) => s.code === resource.subjectCode);
-              if (subj && subj.branchId && subj.branchId !== branchId) return false;
-            }
-          } else {
-            if (resource.branchCode && resource.branchCode !== branch.code) return false;
-          }
-        }
+      if (branchId && !matchesBranchFilter(resource, branchId, meta)) {
+        return false;
       }
-      if (semesterId) {
-        const sem = meta.semesters.find((s) => s.id === semesterId);
-        if (sem) {
-          const isCycle12 =
-            (sem.number === 1 || sem.number === 2) &&
-            (resource.semesterNumber === 1 || resource.semesterNumber === 2) &&
-            /\b1st\s*\/\s*2nd\s*Semester\b/i.test(resource.description ?? "");
-          if (!isCycle12 && resource.semesterNumber && resource.semesterNumber !== sem.number)
-            return false;
-        }
+      if (semesterId && !matchesSemesterFilter(resource, semesterId, meta)) {
+        return false;
       }
-      if (schemeId) {
-        const selectedScheme = meta.schemes.find((s) => s.id === schemeId);
-        if (selectedScheme) {
-          const schemeKey = selectedScheme.name.trim().toLowerCase().replace(" scheme", "");
-          if (resource.schemeId && resource.schemeId !== schemeId) {
-            if (!resource.schemeName?.toLowerCase().includes(schemeKey)) {
-              return false;
-            }
-          } else if (resource.schemeName && !resource.schemeName.toLowerCase().includes(schemeKey)) {
-            return false;
-          }
-        }
+      if (schemeId && !matchesSchemeFilter(resource, schemeId, meta)) {
+        return false;
       }
       if (module && String(resource.moduleNumber ?? "") !== module) return false;
       return true;
