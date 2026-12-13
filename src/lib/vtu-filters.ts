@@ -49,11 +49,43 @@ const STOP_WORDS = new Set([
 
 export function splitSubjectCodes(code?: string | null): string[] {
   if (!code) return [];
-  const tokens = code
+  const rawParts = code
     .toUpperCase()
     .split(/[/,\s]+/)
     .map((part) => part.trim())
     .filter(Boolean);
+
+  const tokens: string[] = [];
+  let prevFull = "";
+
+  for (const part of rawParts) {
+    // Expand shorthand suffixes like "202" in "BPHYC102/202" -> "BPHYC202"
+    // or "207" in "BKBKK107/207" -> "BKBKK207" rather than emitting bare numbers.
+    if (/^\d+[A-Z]?$/.test(part)) {
+      if (prevFull) {
+        const m = prevFull.match(/^([A-Z0-9]*?[A-Z])(\d+[A-Z]?)$/);
+        if (m) {
+          const [, prefix, baseSuffix] = m;
+          if (part.length === baseSuffix.length) {
+            tokens.push(`${prefix}${part}`);
+          } else if (/^\d+$/.test(part) && part.length < baseSuffix.length) {
+            const headLen = baseSuffix.length - part.length;
+            const trailingAlpha = baseSuffix.match(/[A-Z]+$/)?.[0] ?? "";
+            if (!trailingAlpha) {
+              tokens.push(`${prefix}${baseSuffix.slice(0, headLen)}${part}`);
+            } else if (part.length === baseSuffix.replace(/[A-Z]+$/, "").length) {
+              tokens.push(`${prefix}${part}${trailingAlpha}`);
+            }
+          }
+        }
+      }
+      continue;
+    }
+
+    tokens.push(part);
+    prevFull = part;
+  }
+
   return Array.from(new Set(tokens));
 }
 
@@ -98,7 +130,7 @@ function areTitlesCompatible(a?: string | null, b?: string | null): boolean {
   for (const w of wa) {
     if (wb.has(w)) overlap++;
   }
-  return overlap / Math.max(wa.size, wb.size) >= 0.5;
+  return overlap / Math.min(wa.size, wb.size) >= 0.75;
 }
 
 export function matchesBranchFilter(
@@ -340,17 +372,18 @@ export function buildSubjectOptions({
     }
   }
 
-  // Disambiguate label ONLY when multiple distinct entries share the same code (e.g. 2022 vs 2025 BPHYS102/202)
-  const countByCode = new Map<string, number>();
+  // Disambiguate with scheme ONLY when multiple distinct schemes share the same code
+  const schemesByCode = new Map<string, Set<string>>();
   for (const e of entries.values()) {
     const k = e.code.toUpperCase();
-    countByCode.set(k, (countByCode.get(k) ?? 0) + 1);
+    if (!schemesByCode.has(k)) schemesByCode.set(k, new Set());
+    if (e.schemeLabel) schemesByCode.get(k)!.add(e.schemeLabel);
   }
 
   return Array.from(entries.values())
     .map((e) => {
-      const hasSameCodeCollision = (countByCode.get(e.code.toUpperCase()) ?? 0) > 1;
-      const suffix = hasSameCodeCollision && e.schemeLabel ? ` (${e.schemeLabel} Scheme)` : "";
+      const hasMultiScheme = (schemesByCode.get(e.code.toUpperCase())?.size ?? 0) > 1;
+      const suffix = hasMultiScheme && e.schemeLabel ? ` (${e.schemeLabel} Scheme)` : "";
       return {
         id: e.id,
         label: `${e.code} — ${e.name}${suffix}`,

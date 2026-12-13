@@ -156,13 +156,93 @@ const RESOURCES: FilterableResource[] = [
   },
 ];
 
+const EXTRA_RESOURCES: FilterableResource[] = [
+  ...RESOURCES,
+  {
+    id: "r-bphyc",
+    title: "[BPHYC102/202] Applied Physics for Civil Engineering Stream",
+    resourceType: "QUESTION_PAPER",
+    subjectId: "sub-bphyc",
+    subjectCode: "BPHYC102/202",
+    subjectName: "Applied Physics for Civil Engineering Stream",
+    semesterNumber: 2,
+    branchCode: "CIV",
+    subjectBranchCode: "CIV",
+    schemeName: "2022 Scheme",
+    schemeId: "sch-2022",
+  },
+  {
+    id: "r-bkbkk",
+    title: "[BKBKK107/207] Balake Kannada",
+    resourceType: "QUESTION_PAPER",
+    subjectId: "sub-bkbkk",
+    subjectCode: "BKBKK107/207",
+    subjectName: "Balake Kannada",
+    semesterNumber: 2,
+    branchCode: null,
+    subjectBranchCode: null,
+    schemeName: "2022 Scheme",
+    schemeId: "sch-2022",
+  },
+  {
+    id: "r-bkskk",
+    title: "[BKSKK107/207] Samskrithika Kannada",
+    resourceType: "QUESTION_PAPER",
+    subjectId: "sub-bkskk",
+    subjectCode: "BKSKK107/207",
+    subjectName: "Samskrithika Kannada",
+    semesterNumber: 2,
+    branchCode: null,
+    subjectBranchCode: null,
+    schemeName: "2022 Scheme",
+    schemeId: "sch-2022",
+  },
+];
+
+const EXTRA_META: VtuFilterMeta = {
+  ...META,
+  subjects: [
+    ...META.subjects,
+    {
+      id: "sub-bphyc",
+      code: "BPHYC102/202",
+      name: "Applied Physics for Civil Engineering Stream",
+      branchId: "b-cse",
+      semesterId: "s2",
+      schemeId: "sch-2022",
+    },
+    {
+      id: "sub-bkbkk",
+      code: "BKBKK107/207",
+      name: "Balake Kannada",
+      branchId: null,
+      semesterId: "s2",
+      schemeId: "sch-2022",
+    },
+    {
+      id: "sub-bkskk",
+      code: "BKSKK107/207",
+      name: "Samskrithika Kannada",
+      branchId: null,
+      semesterId: "s2",
+      schemeId: "sch-2022",
+    },
+  ],
+};
+
 describe("VTU subject & resource filter helpers", () => {
-  it("splits slash-separated subject codes accurately", () => {
+  it("expands shorthand cycle suffixes without colliding /202 or /207 subjects", () => {
+    expect(splitSubjectCodes("BPHYC102/202")).toEqual(["BPHYC102", "BPHYC202"]);
+    expect(splitSubjectCodes("BKBKK107/207")).toEqual(["BKBKK107", "BKBKK207"]);
     expect(splitSubjectCodes("BMATEC301/BEC301/BBM301")).toEqual([
       "BMATEC301",
       "BEC301",
       "BBM301",
     ]);
+
+    expect(matchesSubjectFilter(EXTRA_RESOURCES[5], "sub-phys-2022", EXTRA_META)).toBe(false);
+    expect(matchesSubjectFilter(EXTRA_RESOURCES[6], "sub-bkskk", EXTRA_META)).toBe(false);
+    expect(matchesSubjectFilter(EXTRA_RESOURCES[7], "sub-bkskk", EXTRA_META)).toBe(true);
   });
 
   it("keeps same-code different-scheme subjects distinct without mixing", () => {
