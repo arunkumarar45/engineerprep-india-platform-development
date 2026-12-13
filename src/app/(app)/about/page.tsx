@@ -7,7 +7,7 @@ import { absoluteUrl } from "@/lib/site-config";
 import { BreadcrumbsJsonLd } from "@/components/seo/JsonLd";
 
 export const metadata: Metadata = {
-  title: "About Us | EngineerPrep India",
+  title: "About Us",
   description:
     "Learn about EngineerPrep India's mission to provide open, high-quality VTU academic resources and comprehensive placement preparation for engineering students.",
   alternates: {

@@ -8,7 +8,7 @@ import { BreadcrumbsJsonLd } from "@/components/seo/JsonLd";
 import { ContactForm } from "./ContactForm";
 
 export const metadata: Metadata = {
-  title: "Contact & Support | EngineerPrep India",
+  title: "Contact & Support",
   description:
     "Get in touch with the EngineerPrep India team for academic inquiries, resource suggestions, platform support, and technical feedback.",
   alternates: {

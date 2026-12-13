@@ -7,44 +7,100 @@ import { getSessionUser } from "@/lib/auth";
 import { BreadcrumbsJsonLd } from "@/components/seo/JsonLd";
 import { absoluteUrl } from "@/lib/site-config";
 
-export const metadata: Metadata = {
-  title: "Fresher Jobs & Internships for Engineering Students in India",
-  description:
-    "Explore verified software engineering fresher jobs, tech internships, and off-campus recruitment drives across Bangalore, Hyderabad, Pune, and India.",
-  alternates: {
-    canonical: absoluteUrl("/jobs"),
-  },
-  openGraph: {
-    title: "Fresher Jobs & Internships for Engineers | EngineerPrep India",
-    description:
-      "Find entry-level developer roles, campus hiring alerts, and paid engineering internships.",
-    url: absoluteUrl("/jobs"),
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Fresher Jobs & Internships for Engineers | EngineerPrep India",
-    description:
-      "Find entry-level developer roles, campus hiring alerts, and paid engineering internships.",
-  },
+type JobsSearchParams = {
+  type?: string;
+  view?: string;
+  page?: string;
+  q?: string;
+  mode?: string;
+  batch?: string;
+  location?: string;
+  branch?: string;
+  experience?: string;
+  sort?: string;
 };
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<JobsSearchParams>;
+}): Promise<Metadata> {
+  const sp = await searchParams;
+  const hasFilter = Boolean(
+    sp.q?.trim() ||
+      sp.view ||
+      (sp.type && sp.type !== "ALL") ||
+      sp.mode ||
+      sp.batch ||
+      sp.location ||
+      sp.branch ||
+      sp.experience ||
+      sp.sort,
+  );
+
+  const baseTitle = "Fresher Jobs & Internships for Engineering Students in India";
+  const baseDesc =
+    "Explore verified software engineering fresher jobs, tech internships, and off-campus recruitment drives across Bangalore, Hyderabad, Pune, and India.";
+
+  if (hasFilter) {
+    return {
+      title: baseTitle,
+      description: baseDesc,
+      robots: { index: false, follow: true },
+    };
+  }
+
+  const pageNum = Math.max(1, parseInt(sp.page || "1", 10) || 1);
+  const path = pageNum > 1 ? `/jobs?page=${pageNum}` : "/jobs";
+  const canonicalUrl = absoluteUrl(path);
+  const pageTitle = pageNum > 1 ? `${baseTitle} – Page ${pageNum}` : baseTitle;
+
+  return {
+    title: pageTitle,
+    description: baseDesc,
+    alternates: {
+      canonical: canonicalUrl,
+    },
+    openGraph: {
+      title: pageNum > 1
+        ? `Fresher Jobs & Internships – Page ${pageNum} | EngineerPrep India`
+        : "Fresher Jobs & Internships for Engineers | EngineerPrep India",
+      description:
+        "Find entry-level developer roles, campus hiring alerts, and paid engineering internships.",
+      url: canonicalUrl,
+      type: "website",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: pageNum > 1
+        ? `Fresher Jobs & Internships – Page ${pageNum} | EngineerPrep India`
+        : "Fresher Jobs & Internships for Engineers | EngineerPrep India",
+      description:
+        "Find entry-level developer roles, campus hiring alerts, and paid engineering internships.",
+    },
+  };
+}
 
 export default async function JobsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; view?: string }>;
+  searchParams: Promise<JobsSearchParams>;
 }) {
-  const { type, view } = await searchParams;
+  const { type, view, page } = await searchParams;
   const user = await getSessionUser();
 
   const [jobs, savedIds, applications] = await Promise.all([
-    getOpportunities(),
+    getOpportunities({ excludeExpired: true }),
     user ? getSavedOpportunityIds(user.id) : Promise.resolve(new Set<string>()),
     user ? getApplications(user.id) : Promise.resolve([]),
   ]);
 
+  // Strip large HTML description blobs from list props (~2.5MB RSC savings; details load on /jobs/[jobId])
+  const listJobs = jobs.map(({ description: _desc, ...rest }) => rest);
+
   const initialType =
     type && ["JOB", "INTERNSHIP", "OFF_CAMPUS"].includes(type) ? type : "ALL";
+  const initialPage = Math.max(1, parseInt(page || "1", 10) || 1);
 
   return (
     <>
@@ -98,7 +154,7 @@ export default async function JobsPage({
       )}
 
       <JobBoard
-        jobs={jobs as never}
+        jobs={listJobs as never}
         savedIds={[...savedIds]}
         appliedIds={applications
           .map((a) => a.opportunityId)
@@ -106,6 +162,8 @@ export default async function JobsPage({
         isLoggedIn={Boolean(user)}
         isAdmin={user?.role === "ADMIN"}
         initialType={initialType}
+        initialPage={initialPage}
+        basePath="/jobs"
       />
 
       {/* Aggregator disclaimer */}

@@ -90,32 +90,37 @@ const SECTIONS: Record<
 
 const SECTION_METADATA: Record<
   string,
-  { title: string; description: string; noindex?: boolean }
+  { title: string; description: string; noindex?: boolean; typeKey?: string }
 > = {
   notes: {
     title: "VTU Notes PDF – Subject & Module-wise Engineering Study Notes",
     description:
       "Download free, verified VTU notes PDF for 2018, 2021 & 2022 schemes across CSE, ISE, ECE, EEE, Mechanical & Civil Engineering. Organized module-by-module.",
+    typeKey: "NOTES",
   },
   "question-papers": {
     title: "VTU Previous Year Question Papers & Model Papers with Solutions",
     description:
       "Download official VTU previous year question papers and model exam question papers with answer solutions for all semesters and engineering branches.",
+    typeKey: "QUESTION_PAPER",
   },
   syllabus: {
     title: "VTU Syllabus PDF – Official Curriculum & Teaching Schemes",
     description:
       "Download official VTU syllabus copy and curriculum teaching schemes for 2018, 2021, and 2022 schemes across all engineering branches.",
+    typeKey: "SYLLABUS",
   },
   assignments: {
     title: "VTU Academic Assignments & Coursework Materials",
     description:
       "Access verified VTU academic assignments, question banks, and coursework guidelines for semester exam preparation.",
+    typeKey: "ASSIGNMENT",
   },
   "lab-manuals": {
     title: "VTU Lab Manuals PDF – Practical Experiment Guides & Viva",
     description:
       "Download VTU laboratory manuals, observation notes, practical experiment writeups, and viva questions for engineering lab exams.",
+    typeKey: "LAB_MANUAL",
   },
   resources: {
     title: "VTU Academic Resources Library – Notes, Papers, Syllabus & Manuals",
@@ -134,38 +139,78 @@ const SECTION_METADATA: Record<
   },
 };
 
+type VtuSearchParams = {
+  page?: string;
+  q?: string;
+  branch?: string;
+  semester?: string;
+  scheme?: string;
+  subject?: string;
+  module?: string;
+};
+
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ section: string }>;
+  searchParams: Promise<VtuSearchParams>;
 }): Promise<Metadata> {
-  const { section } = await params;
+  const [{ section }, sp] = await Promise.all([params, searchParams]);
   const meta = SECTION_METADATA[section];
   if (!meta) return {};
 
   if (meta.noindex) {
     return {
-      title: `${meta.title} | EngineerPrep India`,
+      title: meta.title,
       robots: { index: false, follow: false },
     };
   }
 
-  const canonicalUrl = absoluteUrl(`/vtu/${section}`);
+  // Keep empty resource categories (e.g. lab-manuals / assignments with 0 items) out of index until populated
+  if (meta.typeKey) {
+    const stats = await getResourceStats();
+    if ((stats[meta.typeKey] ?? 0) === 0) {
+      return {
+        title: meta.title,
+        description: meta.description,
+        robots: { index: false, follow: true },
+      };
+    }
+  }
+
+  // Filter & internal search query URLs should not create duplicate/thin indexed pages
+  const hasFilterParams = Boolean(
+    sp.q?.trim() || sp.branch || sp.semester || sp.scheme || sp.subject || sp.module,
+  );
+  if (hasFilterParams) {
+    return {
+      title: meta.title,
+      description: meta.description,
+      robots: { index: false, follow: true },
+    };
+  }
+
+  const pageNum = Math.max(1, parseInt(sp.page || "1", 10) || 1);
+  const path = pageNum > 1 ? `/vtu/${section}?page=${pageNum}` : `/vtu/${section}`;
+  const canonicalUrl = absoluteUrl(path);
+  const pageTitle = pageNum > 1 ? `${meta.title} – Page ${pageNum}` : meta.title;
+
   return {
-    title: meta.title,
+    title: pageTitle,
     description: meta.description,
     alternates: {
       canonical: canonicalUrl,
     },
     openGraph: {
-      title: `${meta.title} | EngineerPrep India`,
+      title: `${pageTitle} | EngineerPrep India`,
       description: meta.description,
       url: canonicalUrl,
       type: "website",
     },
     twitter: {
       card: "summary_large_image",
-      title: `${meta.title} | EngineerPrep India`,
+      title: `${pageTitle} | EngineerPrep India`,
       description: meta.description,
     },
   };
@@ -173,10 +218,12 @@ export async function generateMetadata({
 
 export default async function VtuSectionPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ section: string }>;
+  searchParams: Promise<VtuSearchParams>;
 }) {
-  const { section } = await params;
+  const [{ section }, sp] = await Promise.all([params, searchParams]);
   const config = SECTIONS[section];
   if (!config) notFound();
 
@@ -219,6 +266,13 @@ export default async function VtuSectionPage({
     const updates = await getVtuUpdates();
     return (
       <>
+        <BreadcrumbsJsonLd
+          items={[
+            { name: "Home", url: "/" },
+            { name: "VTU Notes & Resources", url: "/vtu" },
+            { name: "VTU Updates", url: "/vtu/updates" },
+          ]}
+        />
         <PageHeader
           breadcrumb={[
             { label: "VTU Notes & Resources", href: "/vtu" },
@@ -265,6 +319,42 @@ export default async function VtuSectionPage({
   const bookmarkedIds = bookmarks
     .filter((b) => b.kind === "RESOURCE")
     .map((b) => b.refId);
+
+  const resolveBranchId = (val?: string) => {
+    if (!val) return "";
+    const match = branches.find(
+      (b) => b.id === val || b.code.toLowerCase() === val.toLowerCase(),
+    );
+    return match?.id ?? "";
+  };
+  const resolveSemesterId = (val?: string) => {
+    if (!val) return "";
+    const match = semesters.find(
+      (s) => s.id === val || String(s.number) === val,
+    );
+    return match?.id ?? "";
+  };
+  const resolveSchemeId = (val?: string) => {
+    if (!val) return "";
+    const needle = val.trim().toLowerCase().replace(" scheme", "");
+    const match = schemes.find(
+      (s) =>
+        s.id === val ||
+        s.name.toLowerCase() === val.trim().toLowerCase() ||
+        s.name.toLowerCase().includes(needle),
+    );
+    return match?.id ?? "";
+  };
+  const resolveSubjectId = (val?: string) => {
+    if (!val) return "";
+    const match = subjects.find(
+      (s) => s.id === val || s.code.toLowerCase() === val.toLowerCase(),
+    );
+    return match?.id ?? "";
+  };
+  const initialPage = Math.max(1, parseInt(sp.page || "1", 10) || 1);
+  const initialModule =
+    sp.module && ["1", "2", "3", "4", "5"].includes(sp.module) ? sp.module : "";
 
   return (
     <>
@@ -326,6 +416,14 @@ export default async function VtuSectionPage({
         isLoggedIn={Boolean(user)}
         emptyTitle={config.emptyTitle}
         emptyMessage={config.emptyMessage}
+        basePath={`/vtu/${section}`}
+        initialPage={initialPage}
+        initialQ={sp.q?.trim() ?? ""}
+        initialBranchId={resolveBranchId(sp.branch)}
+        initialSemesterId={resolveSemesterId(sp.semester)}
+        initialSchemeId={resolveSchemeId(sp.scheme)}
+        initialSubjectId={resolveSubjectId(sp.subject)}
+        initialModule={initialModule}
       />
     </>
   );

@@ -70,6 +70,21 @@ interface PageProps {
   params: Promise<{ jobId: string }>;
 }
 
+function isJobIndexable(job: {
+  status: string;
+  applicationDeadline: Date | string | null;
+  isAggregated: boolean | null;
+  verificationStatus: string | null;
+}) {
+  const isExpired = Boolean(
+    job.applicationDeadline &&
+      new Date(job.applicationDeadline).getTime() < Date.now(),
+  );
+  const isVerifiedPublic =
+    !job.isAggregated || job.verificationStatus === "VERIFIED";
+  return job.status === "OPEN" && !isExpired && isVerifiedPublic;
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { jobId } = await params;
   const job = await getOpportunity(jobId);
@@ -79,6 +94,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const description =
     job.description?.trim().slice(0, 160) ||
     `Apply for ${job.title} hiring at ${job.companyName ?? "Company"} (${job.location || "India"}). Check eligibility, salary, skills, and application details on EngineerPrep India.`;
+
+  if (!isJobIndexable(job)) {
+    return {
+      title: `${title} | Fresher Jobs & Internships`,
+      description,
+      robots: { index: false, follow: true },
+    };
+  }
 
   const canonicalUrl = absoluteUrl(`/jobs/${job.id}`);
 
@@ -104,6 +127,9 @@ export default async function JobDetailPage({ params }: PageProps) {
   const { jobId } = await params;
   const job = await getOpportunity(jobId);
   if (!job) notFound();
+  if (job.isAggregated && job.verificationStatus !== "VERIFIED") notFound();
+
+  const indexable = isJobIndexable(job);
 
   const user = await getSessionUser();
   const saved = user ? await getSavedOpportunityIds(user.id) : new Set<string>();
@@ -160,16 +186,18 @@ export default async function JobDetailPage({ params }: PageProps) {
           { name: `${job.title} at ${job.companyName ?? "Company"}`, url: `/jobs/${job.id}` },
         ]}
       />
-      <JobPostingJsonLd
-        title={job.title}
-        description={job.description || `${job.title} at ${job.companyName ?? "Company"}`}
-        companyName={job.companyName ?? "Company"}
-        location={job.location}
-        datePosted={job.postedAt ? new Date(job.postedAt).toISOString() : new Date().toISOString()}
-        validThrough={job.applicationDeadline ? new Date(job.applicationDeadline).toISOString() : undefined}
-        employmentType={job.type === "INTERNSHIP" ? "INTERN" : "FULL_TIME"}
-        url={`/jobs/${job.id}`}
-      />
+      {indexable && (
+        <JobPostingJsonLd
+          title={job.title}
+          description={job.description || `${job.title} at ${job.companyName ?? "Company"}`}
+          companyName={job.companyName ?? "Company"}
+          location={job.location}
+          datePosted={job.postedAt ? new Date(job.postedAt).toISOString() : new Date().toISOString()}
+          validThrough={job.applicationDeadline ? new Date(job.applicationDeadline).toISOString() : undefined}
+          employmentType={job.type === "INTERNSHIP" ? "INTERN" : "FULL_TIME"}
+          url={`/jobs/${job.id}`}
+        />
+      )}
       <PageHeader
         breadcrumb={[
           { label: "Jobs", href: "/jobs" },

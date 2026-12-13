@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 export type JobRow = {
   id: string;
   title: string;
-  description: string | null;
+  description?: string | null;
   opportunityType: string;
   location: string;
   workMode: string;
@@ -93,6 +93,8 @@ export function JobBoard({
   isLoggedIn,
   isAdmin,
   initialType = "ALL",
+  initialPage = 1,
+  basePath = "/jobs",
 }: {
   jobs: JobRow[];
   savedIds: string[];
@@ -100,6 +102,8 @@ export function JobBoard({
   isLoggedIn: boolean;
   isAdmin: boolean;
   initialType?: string;
+  initialPage?: number;
+  basePath?: string;
 }) {
   const router = useRouter();
   const { push } = useToast();
@@ -111,10 +115,25 @@ export function JobBoard({
   const [mode, setMode] = useState("ALL");
   const [experience, setExperience] = useState("");
   const [sort, setSort] = useState("newest");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(Math.max(1, initialPage));
+  const [prevInitialPage, setPrevInitialPage] = useState(initialPage);
+  if (prevInitialPage !== initialPage) {
+    setPrevInitialPage(initialPage);
+    setPage(Math.max(1, initialPage));
+  }
   const [saved, setSaved] = useState<string[]>(savedIds);
   const [applyFor, setApplyFor] = useState<JobRow | null>(null);
   const [showSubmitJob, setShowSubmitJob] = useState(false);
+
+  const isDefaultListing =
+    !q.trim() &&
+    type === initialType &&
+    !branch &&
+    !batch &&
+    !location &&
+    mode === "ALL" &&
+    !experience &&
+    sort === "newest";
 
   const pageSize = 12;
 
@@ -401,6 +420,11 @@ export function JobBoard({
               pages={pages}
               total={filtered.length}
               onChange={setPage}
+              getPageHref={
+                isDefaultListing
+                  ? (n) => (n <= 1 ? basePath : `${basePath}?page=${n}`)
+                  : undefined
+              }
             />
           </div>
         </>

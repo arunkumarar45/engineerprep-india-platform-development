@@ -5,7 +5,7 @@ import { absoluteUrl } from "@/lib/site-config";
 import { BreadcrumbsJsonLd } from "@/components/seo/JsonLd";
 
 export const metadata: Metadata = {
-  title: "VTU Notes & Academic Resources | EngineerPrep India",
+  title: "VTU Notes & Academic Resources",
   description:
     "Comprehensive VTU study library: verified module-wise notes, previous year question papers, and official syllabus schemes across CSE, ISE, ECE, EEE, ME, and Civil.",
   alternates: {

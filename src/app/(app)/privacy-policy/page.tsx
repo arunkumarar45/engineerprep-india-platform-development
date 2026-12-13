@@ -5,7 +5,7 @@ import { absoluteUrl } from "@/lib/site-config";
 import { BreadcrumbsJsonLd } from "@/components/seo/JsonLd";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | EngineerPrep India",
+  title: "Privacy Policy",
   description:
     "Review EngineerPrep India's privacy policy, detailing how student account data, learning progress, and platform security are handled transparently.",
   alternates: {

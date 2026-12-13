@@ -19,10 +19,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!data?.pattern) return {};
 
   const { pattern, problems } = data;
-  const title = `${pattern.title} Pattern – LeetCode Problem Guide`;
+  const title = `${pattern.name} Pattern – LeetCode Problem Guide`;
   const description =
-    pattern.description?.trim() ||
-    `Master the ${pattern.title} coding pattern with ${problems.length} curated practice questions, algorithmic templates, and interview solutions.`;
+    pattern.summary?.trim() ||
+    `Master the ${pattern.name} coding pattern with ${problems.length} curated practice questions, algorithmic templates, and interview solutions.`;
 
   const canonicalUrl = absoluteUrl(`/placements/dsa-patterns/${pattern.slug || pattern.id}`);
 

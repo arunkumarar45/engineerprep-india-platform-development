@@ -71,6 +71,14 @@ export function ResourceListing({
   isLoggedIn,
   emptyTitle = "No resources found",
   emptyMessage = "Try adjusting your search terms or resetting the filters.",
+  basePath,
+  initialPage = 1,
+  initialQ = "",
+  initialBranchId = "",
+  initialSemesterId = "",
+  initialSchemeId = "",
+  initialSubjectId = "",
+  initialModule = "",
 }: {
   resources: ResourceRow[];
   meta: FilterMeta;
@@ -78,22 +86,36 @@ export function ResourceListing({
   isLoggedIn: boolean;
   emptyTitle?: string;
   emptyMessage?: string;
+  basePath?: string;
+  initialPage?: number;
+  initialQ?: string;
+  initialBranchId?: string;
+  initialSemesterId?: string;
+  initialSchemeId?: string;
+  initialSubjectId?: string;
+  initialModule?: string;
 }) {
   const router = useRouter();
   const { push } = useToast();
-  const [q, setQ] = useState("");
-  const [branchId, setBranchId] = useState("");
-  const [semesterId, setSemesterId] = useState("");
-  const [schemeId, setSchemeId] = useState("");
-  const [subjectId, setSubjectId] = useState("");
-  const [module, setModule] = useState("");
-  const [page, setPage] = useState(1);
+  const [q, setQ] = useState(initialQ);
+  const [branchId, setBranchId] = useState(initialBranchId);
+  const [semesterId, setSemesterId] = useState(initialSemesterId);
+  const [schemeId, setSchemeId] = useState(initialSchemeId);
+  const [subjectId, setSubjectId] = useState(initialSubjectId);
+  const [module, setModule] = useState(initialModule);
+  const [page, setPage] = useState(Math.max(1, initialPage));
+  const [prevInitialPage, setPrevInitialPage] = useState(initialPage);
+  if (prevInitialPage !== initialPage) {
+    setPrevInitialPage(initialPage);
+    setPage(Math.max(1, initialPage));
+  }
   const [bookmarks, setBookmarks] = useState<string[]>(bookmarkedIds);
   const [busy, setBusy] = useState<string | null>(null);
   const [showUpload, setShowUpload] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const activeFilterCount = [branchId, semesterId, schemeId, subjectId, module].filter(Boolean).length;
+  const isUnfilteredBrowse = Boolean(basePath) && !q.trim() && activeFilterCount === 0;
 
   const pageSize = 9;
 
@@ -524,6 +546,11 @@ export function ResourceListing({
               pages={pages}
               total={filtered.length}
               onChange={setPage}
+              getPageHref={
+                isUnfilteredBrowse && basePath
+                  ? (n) => (n <= 1 ? basePath : `${basePath}?page=${n}`)
+                  : undefined
+              }
             />
           </div>
         </>

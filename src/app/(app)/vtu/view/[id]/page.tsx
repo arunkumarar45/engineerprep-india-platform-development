@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // Protect pending or unpublished submissions from indexing
   if (doc.status !== "PUBLISHED") {
     return {
-      title: `${doc.title} | EngineerPrep India`,
+      title: doc.title,
       robots: { index: false, follow: false },
     };
   }
@@ -44,21 +44,27 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const canonicalUrl = absoluteUrl(`/vtu/view/${id}`);
 
+  const branchSuffix =
+    doc.branchCode && !doc.title.toUpperCase().includes(doc.branchCode.toUpperCase())
+      ? ` (${doc.branchCode})`
+      : "";
+  const pageTitle = `${doc.title}${branchSuffix} | VTU ${typeLabel}`;
+
   return {
-    title: `${doc.title} | VTU ${typeLabel}`,
+    title: pageTitle,
     description: cleanDescription,
     alternates: {
       canonical: canonicalUrl,
     },
     openGraph: {
-      title: `${doc.title} | VTU ${typeLabel} | EngineerPrep India`,
+      title: `${pageTitle} | EngineerPrep India`,
       description: cleanDescription,
       url: canonicalUrl,
       type: "article",
     },
     twitter: {
       card: "summary_large_image",
-      title: `${doc.title} | VTU ${typeLabel}`,
+      title: pageTitle,
       description: cleanDescription,
     },
   };

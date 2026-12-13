@@ -5,7 +5,7 @@ import { absoluteUrl } from "@/lib/site-config";
 import { BreadcrumbsJsonLd } from "@/components/seo/JsonLd";
 
 export const metadata: Metadata = {
-  title: "Terms of Service | EngineerPrep India",
+  title: "Terms of Service",
   description:
     "Review the terms of service governing usage of EngineerPrep India's platform, educational materials, and student career resources.",
   alternates: {

@@ -18,7 +18,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const data = await getRoadmap(roadmapId);
   if (!data?.roadmap) return {};
 
-  const title = `${data.roadmap.title} Roadmap – Learning Path & Guide`;
+  const cleanTitle = data.roadmap.title.trim().replace(/\s+roadmap$/i, "");
+  const title = `${cleanTitle} Roadmap – Learning Path & Guide`;
   const description =
     data.roadmap.description?.trim() ||
     `Step-by-step ${data.roadmap.title} developer roadmap with milestone tracking, essential skills, and interview guidelines.`;

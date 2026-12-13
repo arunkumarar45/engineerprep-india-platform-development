@@ -331,15 +331,18 @@ export function VtuOverviewClient({
                   <NotebookPen className="size-4" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-ink-900">
+                  <Link
+                    href={`/vtu/view/${resource.id}`}
+                    className="block truncate text-sm font-semibold text-ink-900 hover:text-brand-600 hover:underline"
+                  >
                     {resource.title}
-                  </p>
+                  </Link>
                   <p className="text-[0.68rem] text-ink-500">
                     {resource.subjectCode} · {resource.subjectName}
                   </p>
                 </div>
                 <Link
-                  href="/vtu/notes"
+                  href={`/vtu/view/${resource.id}`}
                   className="text-xs font-bold text-brand-600 hover:underline"
                 >
                   Open

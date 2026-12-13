@@ -12,6 +12,7 @@ import { VtuUploadPageClient } from "./VtuUploadClient";
 
 export const metadata: Metadata = {
   title: "Contribute & Upload Study Materials | VTU Resource Library",
+  robots: { index: false, follow: true },
   description:
     "Submit authentic VTU notes, question papers, and syllabus copies for verification and inclusion in the EngineerPrep India student library.",
   alternates: {

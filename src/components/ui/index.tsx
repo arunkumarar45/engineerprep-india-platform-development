@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   createContext,
   useCallback,
@@ -838,11 +839,13 @@ export function Pagination({
   pages,
   total,
   onChange,
+  getPageHref,
 }: {
   page: number;
   pages: number;
   total: number;
   onChange: (page: number) => void;
+  getPageHref?: (page: number) => string;
 }) {
   const numbers = useMemo(() => {
     const out: number[] = [];
@@ -859,6 +862,41 @@ export function Pagination({
     );
   }
 
+  const pageClass = (active: boolean) =>
+    cn(
+      "inline-flex size-9 items-center justify-center rounded-lg border text-xs font-bold transition-colors",
+      active
+        ? "border-brand-500 bg-brand-500 text-white"
+        : "border-line bg-white text-ink-700 hover:border-brand-300 hover:text-brand-600",
+    );
+
+  const navIconClass =
+    "inline-flex size-9 items-center justify-center rounded-lg border border-line bg-white text-ink-700 transition-colors hover:border-brand-300 hover:text-brand-600";
+
+  const renderPageItem = (n: number) =>
+    getPageHref ? (
+      <Link
+        key={n}
+        href={getPageHref(n)}
+        rel={n === page - 1 ? "prev" : n === page + 1 ? "next" : undefined}
+        aria-current={n === page ? "page" : undefined}
+        onClick={() => onChange(n)}
+        className={pageClass(n === page)}
+      >
+        {n}
+      </Link>
+    ) : (
+      <button
+        key={n}
+        type="button"
+        aria-current={n === page ? "page" : undefined}
+        onClick={() => onChange(n)}
+        className={pageClass(n === page)}
+      >
+        {n}
+      </button>
+    );
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-xs text-ink-500">
@@ -866,38 +904,69 @@ export function Pagination({
         <span className="font-bold text-ink-900">{pages}</span> · {total} results
       </p>
       <div className="flex items-center gap-1">
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Previous page"
-          disabled={page <= 1}
-          onClick={() => onChange(page - 1)}
-        >
-          <ChevronLeft className="size-4" />
-        </Button>
-        {numbers.map((n) => (
-          <button
-            key={n}
-            onClick={() => onChange(n)}
-            className={cn(
-              "size-9 rounded-lg border text-xs font-bold transition-colors",
-              n === page
-                ? "border-brand-500 bg-brand-500 text-white"
-                : "border-line bg-white text-ink-700 hover:border-brand-300 hover:text-brand-600",
-            )}
+        {page > 1 && getPageHref ? (
+          <Link
+            href={getPageHref(page - 1)}
+            rel="prev"
+            aria-label="Previous page"
+            onClick={() => onChange(page - 1)}
+            className={navIconClass}
           >
-            {n}
-          </button>
-        ))}
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Next page"
-          disabled={page >= pages}
-          onClick={() => onChange(page + 1)}
-        >
-          <ChevronRight className="size-4" />
-        </Button>
+            <ChevronLeft className="size-4" />
+          </Link>
+        ) : (
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Previous page"
+            disabled={page <= 1}
+            onClick={() => onChange(page - 1)}
+          >
+            <ChevronLeft className="size-4" />
+          </Button>
+        )}
+        {numbers[0] > 1 && (
+          <>
+            {renderPageItem(1)}
+            {numbers[0] > 2 && (
+              <span className="px-1 text-xs font-semibold text-ink-400" aria-hidden>
+                …
+              </span>
+            )}
+          </>
+        )}
+        {numbers.map(renderPageItem)}
+        {numbers[numbers.length - 1] < pages && (
+          <>
+            {numbers[numbers.length - 1] < pages - 1 && (
+              <span className="px-1 text-xs font-semibold text-ink-400" aria-hidden>
+                …
+              </span>
+            )}
+            {renderPageItem(pages)}
+          </>
+        )}
+        {page < pages && getPageHref ? (
+          <Link
+            href={getPageHref(page + 1)}
+            rel="next"
+            aria-label="Next page"
+            onClick={() => onChange(page + 1)}
+            className={navIconClass}
+          >
+            <ChevronRight className="size-4" />
+          </Link>
+        ) : (
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Next page"
+            disabled={page >= pages}
+            onClick={() => onChange(page + 1)}
+          >
+            <ChevronRight className="size-4" />
+          </Button>
+        )}
       </div>
     </div>
   );

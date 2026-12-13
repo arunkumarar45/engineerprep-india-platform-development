@@ -218,12 +218,14 @@ export async function getResourceById(id: string) {
       title: resources.title,
       description: resources.description,
       resourceType: resources.resourceType,
+      status: resources.status,
       moduleNumber: resources.moduleNumber,
       fileName: resources.fileName,
       fileUrl: resources.fileUrl,
       fileSize: resources.fileSize,
       downloadCount: resources.downloadCount,
       createdAt: resources.createdAt,
+      updatedAt: resources.updatedAt,
       subjectId: subjects.id,
       subjectName: subjects.name,
       subjectCode: subjects.code,
@@ -244,6 +246,18 @@ export async function getResourceById(id: string) {
     .limit(1);
 
   return row ?? null;
+}
+
+export async function getPublishedResourcesForSitemap() {
+  return db
+    .select({
+      id: resources.id,
+      createdAt: resources.createdAt,
+      updatedAt: resources.updatedAt,
+    })
+    .from(resources)
+    .where(eq(resources.status, "PUBLISHED"))
+    .orderBy(desc(resources.createdAt));
 }
 
 export const getResourceStats = unstable_cache(
@@ -573,6 +587,7 @@ export type OpportunityFilters = {
   mode?: string;
   sort?: string;
   includeAll?: boolean; // admin use: include PENDING jobs
+  excludeExpired?: boolean;
 };
 
 export async function getOpportunities(filters: OpportunityFilters = {}) {
@@ -664,10 +679,17 @@ export async function getOpportunities(filters: OpportunityFilters = {}) {
     query = query.where(and(...conds)) as any;
   }
 
-  const rows = await query.orderBy(desc(opportunities.postedAt));
+  let result = await query.orderBy(desc(opportunities.postedAt));
+
+  if (filters.excludeExpired) {
+    const nowMs = Date.now();
+    result = result.filter(
+      (row) => !row.applicationDeadline || new Date(row.applicationDeadline).getTime() >= nowMs,
+    );
+  }
 
   if (filters.branch) {
-    return rows.filter((row) => {
+    return result.filter((row) => {
       const list = Array.isArray(row.branchEligibility)
         ? (row.branchEligibility as string[])
         : [];
@@ -678,7 +700,7 @@ export async function getOpportunities(filters: OpportunityFilters = {}) {
     });
   }
 
-  return rows;
+  return result;
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

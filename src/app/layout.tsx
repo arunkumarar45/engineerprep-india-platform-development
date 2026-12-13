@@ -55,9 +55,6 @@ export const metadata: Metadata = {
   authors: [{ name: "EngineerPrep India" }],
   creator: "EngineerPrep India",
   publisher: "EngineerPrep India",
-  alternates: {
-    canonical: "/",
-  },
   openGraph: {
     type: "website",
     locale: "en_IN",
